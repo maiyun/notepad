@@ -29,7 +29,8 @@
         "autoStart": true
     },
     "update": {
-        "enabled": false
+        "enabled": true,
+        "endpoint": "https://github.com/maiyun/notepad/releases/latest/download/latest.json"
     },
     "permissions": [
         "window.*",

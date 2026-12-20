@@ -48,7 +48,7 @@ In desktop builds, opening a local text-based file such as `.txt` or `.json` thr
 
 ## Update checks
 
-Select **View → Check for Updates** (`Ctrl+U`) to check manually. When an update is available, choose **Download**, then **Restart and Install**. Unsaved documents must be saved before installation. Choose **Later** to continue working; check again to install an already downloaded update. Configure `update` in [web/manifest.json](./web/manifest.json) to enable software updates for your release channel.
+Desktop builds check GitHub Releases for new versions at startup. Select **View → Check for Updates** (`Ctrl+U`) to check manually. When an update is available, choose **Download**, then **Restart and Install**. Unsaved documents must be saved before installation. Choose **Later** to continue working; check again to install an already downloaded update. Update settings are configured in [web/manifest.json](./web/manifest.json).
 
 ## AI access
 

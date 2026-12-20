@@ -1,0 +1,89 @@
+name: Release CGA Hot Update
+
+on:
+  push:
+    tags:
+      - 'cga-v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Target desktop Release tag to attach hot-update assets (defaults to latest release)'
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  release-cga:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_REPO: ${{ github.repository }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: |
+          npm install
+          npm install -g clickgo-compiler
+
+      - name: Type check, build app.cga, and test
+        run: |
+          npm run check
+          npm run build
+          npm test
+
+      - name: Resolve target desktop release and update latest.json
+        run: |
+          TARGET_TAG="${{ inputs.release_tag }}"
+          if [ -z "$TARGET_TAG" ]; then
+            TARGET_TAG="$(gh release view --json tagName -q .tagName)"
+          fi
+          echo "Target desktop release: $TARGET_TAG"
+
+          mkdir -p cga-stage
+          cp web/app.cga cga-stage/app.cga
+          gh release download "$TARGET_TAG" -p latest.json -D cga-stage
+          gh release download "$TARGET_TAG" -p SHA256SUMS.txt -D cga-stage || true
+
+          TARGET_TAG="$TARGET_TAG" node -e '
+            const fs = require("fs");
+            const crypto = require("crypto");
+            const repo = process.env.GITHUB_REPO;
+            const targetTag = process.env.TARGET_TAG;
+            const appConfig = JSON.parse(fs.readFileSync("app/config.json", "utf8"));
+            const cgaVersion = String(appConfig.version || "").trim();
+            if (!cgaVersion) {
+              throw new Error("Missing version in app/config.json");
+            }
+            const feed = JSON.parse(fs.readFileSync("cga-stage/latest.json", "utf8"));
+            const sha256 = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+            const cgaSha = sha256("cga-stage/app.cga");
+            feed.cga = {
+              version: cgaVersion,
+              url: `https://github.com/${repo}/releases/download/${targetTag}/app.cga`,
+              sha256: cgaSha,
+            };
+            fs.writeFileSync("cga-stage/latest.json", `${JSON.stringify(feed, null, 2)}\n`);
+            const sumsPath = "cga-stage/SHA256SUMS.txt";
+            if (fs.existsSync(sumsPath)) {
+              const latestSha = sha256("cga-stage/latest.json");
+              const kept = fs.readFileSync(sumsPath, "utf8")
+                .split(/\r?\n/)
+                .filter((line) => line.trim() && !/\s+\*?(app\.cga|latest\.json)$/.test(line));
+              kept.push(`${cgaSha}  app.cga`, `${latestSha}  latest.json`);
+              fs.writeFileSync(sumsPath, `${kept.join("\n")}\n`);
+            }
+          '
+
+          UPLOAD_FILES="cga-stage/app.cga cga-stage/latest.json"
+          if [ -f cga-stage/SHA256SUMS.txt ]; then
+            UPLOAD_FILES="$UPLOAD_FILES cga-stage/SHA256SUMS.txt"
+          fi
+          gh release upload "$TARGET_TAG" $UPLOAD_FILES --clobber

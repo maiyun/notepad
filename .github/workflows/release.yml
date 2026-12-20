@@ -16,6 +16,8 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-24.04
+    outputs:
+      cga_version: ${{ steps.meta.outputs.cga_version }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -35,6 +37,18 @@ jobs:
           npm run check
           npm run build
           npm test
+
+      - name: Read app/config.json version
+        id: meta
+        run: |
+          CGA_VERSION="$(node -e 'process.stdout.write(String(JSON.parse(require("fs").readFileSync("app/config.json", "utf8")).version || "").trim())')"
+          echo "cga_version=${CGA_VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload app.cga artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: notepad-cga
+          path: web/app.cga
 
   build:
     needs: check
@@ -95,23 +109,74 @@ jobs:
           path: release/*
 
   publish-release:
-    needs: build
+    needs: [check, build]
     runs-on: ubuntu-24.04
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+      CGA_VERSION: ${{ needs.check.outputs.cga_version }}
+      GITHUB_REPO: ${{ github.repository }}
     steps:
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Download all artifacts
         uses: actions/download-artifact@v8
         with:
           path: artifacts
           merge-multiple: true
 
+      - name: Generate latest.json update feed
+        working-directory: artifacts
+        run: |
+          node -e '
+            const fs = require("fs");
+            const crypto = require("crypto");
+            const tag = process.env.RELEASE_TAG;
+            const repo = process.env.GITHUB_REPO;
+            const version = tag.replace(/^v/, "");
+            const baseUrl = `https://github.com/${repo}/releases/download/${tag}`;
+            const files = fs.readdirSync(".").filter((f) => fs.statSync(f).isFile());
+            const sha256 = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+            const pick = (patterns) => {
+              for (const re of patterns) {
+                const match = files.find((f) => re.test(f));
+                if (match) return match;
+              }
+              return null;
+            };
+            const platformMatchers = {
+              "win-x64": [/-win-x64-setup\.exe$/i, /-win-x64\.zip$/i],
+              "win-arm64": [/-win-arm64-setup\.exe$/i, /-win-arm64\.zip$/i],
+              "mac-arm64": [/-mac-arm64\.dmg$/i, /-mac-arm64\.zip$/i],
+              "mac-x64": [/-mac-x64\.dmg$/i, /-mac-x64\.zip$/i],
+              "linux-x64": [/-linux-x64\.AppImage$/i, /_amd64\.deb$/i, /-linux-x64\.tar\.gz$/i],
+              "linux-arm64": [/-linux-arm64\.AppImage$/i, /_arm64\.deb$/i, /-linux-arm64\.tar\.gz$/i],
+            };
+            const platforms = {};
+            for (const [key, patterns] of Object.entries(platformMatchers)) {
+              const file = pick(patterns);
+              if (file) {
+                platforms[key] = { url: `${baseUrl}/${file}`, sha256: sha256(file) };
+              }
+            }
+            const feed = { version, platforms };
+            if (files.includes("app.cga")) {
+              const cgaVersion = (process.env.CGA_VERSION || version).trim();
+              feed.cga = { version: cgaVersion, url: `${baseUrl}/app.cga`, sha256: sha256("app.cga") };
+            }
+            fs.writeFileSync("latest.json", `${JSON.stringify(feed, null, 2)}\n`);
+          '
+
       - name: Generate SHA256SUMS.txt
         working-directory: artifacts
-        run: sha256sum * > SHA256SUMS.txt
+        run: sha256sum $(ls -1 | grep -v '^SHA256SUMS\.txt$') > SHA256SUMS.txt
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          tag_name: ${{ env.RELEASE_TAG }}
           files: artifacts/*
           generate_release_notes: true

@@ -10,7 +10,9 @@
 
 ## 更新检测
 
-- 桌面更新源在 `web/manifest.json` 的 `update` 段配置（默认 `enabled: false`）；需要启用时配置受信任的 JSON 更新清单 `endpoint`（`{ version, url, sha256, notes? }`）。整包版本以 `web/manifest.json` 的 `version` 与根 `package.json` 保持同步，CGA 版本独立。
+- 桌面更新源在 `web/manifest.json` 的 `update` 段启用，指向 GitHub Releases 最新清单 `https://github.com/maiyun/notepad/releases/latest/download/latest.json`。整包与 `.cga` 热更新两套版本分离：
+  - 整包发布（`.github/workflows/release.yml`，触发 `v*`）写入顶层 `version` 与 6 端 `platforms`，`cga.version` 独立读取 `app/config.json` 的 `version`；整包版本以 `web/manifest.json` 与根 `package.json` 保持同步。
+  - 纯 `.cga` 热更新（`.github/workflows/release-cga.yml`，触发 `cga-v*`）仅构建 `web/app.cga`，保持最新 Release 的整包顶层 `version` 与 `platforms` 不变，仅更新 `latest.json` 的 `cga` 段（版本取自 `app/config.json`）并覆盖上传 `app.cga` 与 `latest.json`。
 - `app/form/main.ts` 使用 ClickGo `native.checkUpdates`/`downloadUpdate`/`installUpdate` 及 `onUpdateState`。挂载后自动检测仅提示新版本，菜单支持手动检测；业务负责下载、安装确认及保存检查。下载进度与安装异步失败经框架状态通知，失败恢复编辑，成功启动安装后保持编辑锁定。
 
 ## Native 窗口与托管
