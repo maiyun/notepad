@@ -100,7 +100,7 @@ jobs:
         run: npx tsc
 
       - name: Package ClickGo Native (${{ matrix.platform }}-${{ matrix.arch }})
-        run: clickgo --native . --platform ${{ matrix.platform }} --arch ${{ matrix.arch }} --format ${{ matrix.formats }} --save release
+        run: clickgo --native . --platform ${{ matrix.platform }} --arch ${{ matrix.arch }} --format "${{ matrix.formats }}" --save release
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
