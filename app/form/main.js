@@ -1,5 +1,4 @@
 import * as clickgo from 'clickgo';
-import aiFrm from './ai/ai';
 import encodingFrm from './encoding/encoding';
 import * as lCommand from '../lib/command';
 const fileFilters = [
@@ -418,14 +417,7 @@ export default class extends clickgo.form.AbstractForm {
         if (this.commandDisabledReason !== true) {
             return;
         }
-        this.loading = true;
-        const area = clickgo.core.getAvailArea();
-        const form = await clickgo.form.create(this, aiFrm, {
-            'width': Math.min(640, area.width - 20),
-            'height': Math.min(500, area.height - 20),
-        });
-        this.loading = false;
-        await form.showDialog();
+        await clickgo.command.showAgentGuide(this);
     }
     async toggleWordWrap(event) {
         event.preventDefault();

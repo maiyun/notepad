@@ -52,9 +52,7 @@ Select **View → Check for Updates** (`Ctrl+U`) to check manually. When an upda
 
 ## AI access
 
-Open **View → AI Access** and copy the guide to your AI client to read, edit, open, and save documents. Web supports JavaScript and WebMCP where available; desktop also supports local Streamable HTTP MCP, stdio, and CLI. The client discovers commands and their parameters after connecting.
-
-For HTTP, select **Show HTTP connection settings**. Keep the token private and obtain fresh settings after restarting.
+Open **View → AI Access** to open the built-in AI guide, inspect exposed commands, and copy instructions to your AI client to read, edit, open, and save documents. Web supports JavaScript and WebMCP where available; desktop also supports local MCP and CLI. The client discovers commands and their parameters after connecting.
 
 ## License
 

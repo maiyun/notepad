@@ -37,4 +37,4 @@
 
 - `app/lib/command.ts` 在主 Form 挂载时注册公开命令，框架随 Form 销毁自动解除；菜单、快捷键和代理共用命令及文件操作。命令名稳定，不嵌入 `taskId` 或 `formId`，Notepad 保持单文档。
 - `document.read` 分页返回 UTF-16 偏移与修订号；编辑、新建、打开和保存要求 `expectedRevision`。用户输入、代理编辑、文档切换及保存到新路径更新 `revision`；旧快照不执行修改。编辑只更改内存，保存失败不提交新文件身份，写入期间新增编辑仍未保存。
-- `web/manifest.json` 启用 `mcp`（`enabled: true`、`discovery: true`、`autoStart: true`）并授予 `mcp.info` 权限。View → AI Access 打开 `app/form/ai/`，使用 `getAgentGuide` 生成网页、stdio 和 CLI 说明；仅用户点击 HTTP 设置时调用 `getMcpInfo`。公开命令与默认说明不包含凭据。
+- `web/manifest.json` 启用 `mcp`（`enabled: true`、`discovery: true`、`autoStart: true`）并授予 `mcp.info` 权限。View → AI Access 直接调用框架内置 `clickgo.command.showAgentGuide(this)` 展示网页、MCP、CLI 接入说明与公开命令面板，无需自建 AI 说明窗体。公开命令与默认说明不包含凭据。

@@ -1,5 +1,4 @@
 import * as clickgo from 'clickgo';
-import aiFrm from './ai/ai';
 import encodingFrm, { type IEncodingChoice } from './encoding/encoding';
 import * as lCommand from '../lib/command';
 
@@ -577,21 +576,14 @@ export default class extends clickgo.form.AbstractForm {
     }
 
     /**
-     * --- 展示框架生成的网页、MCP 和 CLI 接入说明 ---
+     * --- 打开框架内置的 AI 接入说明窗体 ---
      * @returns 说明窗体关闭后完成
      */
     public async aiAccess(): Promise<void> {
         if (this.commandDisabledReason !== true) {
             return;
         }
-        this.loading = true;
-        const area = clickgo.core.getAvailArea();
-        const form = await clickgo.form.create(this, aiFrm, {
-            'width': Math.min(640, area.width - 20),
-            'height': Math.min(500, area.height - 20),
-        });
-        this.loading = false;
-        await form.showDialog();
+        await clickgo.command.showAgentGuide(this);
     }
 
     /**
