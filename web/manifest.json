@@ -44,7 +44,7 @@
     "build": {
         "outDir": "release",
         "icon": "icons/icon.png",
-        "shellVersion": "4.0.4",
+        "shellVersion": "4.0.5",
         "description": "A lightweight text editor for web and desktop, primarily showcasing the ClickGo framework series.",
         "author": "MAIYUN.NET <maiyun.net@gmail.com>",
         "categories": ["Utility"]
