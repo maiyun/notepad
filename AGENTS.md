@@ -2,10 +2,10 @@
 
 完整的 ClickGo 网页/Native 示例，采用免 Rust 通用壳桌面项目结构（`app/` 源码、`web/` 运行资源与 `manifest.json`、`icons/icon.png`），使用全局 ClickGo Compiler。`npm run check` 检查 TypeScript；`npm run build` 编译 TypeScript 并生成 `web/app.cga`；`npm run run`（或 `tsc && clickgo --run .`）本地运行；`clickgo --native` 打包到 `release/`。
 
-## 三箱与验证
+## 文本统计与验证
 
-- App 文本统计契约在 `app/lib/text.ts`，实现放 `app/abox/text.ts`；按 Unicode 码点计数，选区/光标输入为 UTF-16 偏移。Form 保留业务判断和状态流转。
-- 自动回归入口在 `abox/test/`，不进入桌面安装包；`npm run build` 后运行 `npm test` 验证文本统计、命令、关闭确认、文件打开和编码边界。
+- `app/lib/text.ts` 提供文档文本统计与光标/选区计算；按 Unicode 码点计数，选区/光标输入为 UTF-16 偏移。Form 保留业务判断和状态流转。
+- 非生产自动回归测试统一放在 `abox/test/`，不参与业务执行且不进入桌面安装包；`npm run build` 后运行 `npm test` 验证文本统计、命令、关闭确认、文件打开和编码边界。
 - 跨平台自动构建与发布由 `.github/workflows/release.yml` 完成，覆盖 `linux-x64`、`linux-arm64`、`win-x64`、`win-arm64`、`mac-arm64`、`mac-x64` 六端并产出 `SHA256SUMS.txt`。
 
 ## 更新检测
