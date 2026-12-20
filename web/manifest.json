@@ -1,7 +1,7 @@
 {
     "id": "net.maiyun.clickgo-notepad",
     "name": "ClickGo Notepad",
-    "version": "4.0.0",
+    "version": "4.0.1",
     "app": "app.cga",
     "icon": "logo.png",
     "clickgo": {
@@ -44,7 +44,7 @@
     "build": {
         "outDir": "release",
         "icon": "icons/icon.png",
-        "shellVersion": "4.0.2",
+        "shellVersion": "4.0.3",
         "description": "A lightweight text editor for web and desktop, primarily showcasing the ClickGo framework series.",
         "author": "MAIYUN.NET <maiyun.net@gmail.com>",
         "categories": ["Utility"]

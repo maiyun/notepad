@@ -1,6 +1,6 @@
 {
   "name": "clickgo-notepad",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "A lightweight text editor for web and desktop, primarily showcasing the ClickGo framework series.",
   "type": "module",
   "keywords": [
