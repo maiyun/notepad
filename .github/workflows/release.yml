@@ -139,7 +139,13 @@ jobs:
             const version = tag.replace(/^v/, "");
             const baseUrl = `https://github.com/${repo}/releases/download/${tag}`;
             const files = fs.readdirSync(".").filter((f) => fs.statSync(f).isFile());
-            const sha256 = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+            const shaCache = new Map();
+            const sha256 = (file) => {
+              if (!shaCache.has(file)) {
+                shaCache.set(file, crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"));
+              }
+              return shaCache.get(file);
+            };
             const pick = (patterns) => {
               for (const re of patterns) {
                 const match = files.find((f) => re.test(f));
@@ -153,7 +159,11 @@ jobs:
               "mac-arm64": [/-mac-arm64\.dmg$/i, /-mac-arm64\.zip$/i],
               "mac-x64": [/-mac-x64\.dmg$/i, /-mac-x64\.zip$/i],
               "linux-x64": [/-linux-x64\.AppImage$/i, /_amd64\.deb$/i, /-linux-x64\.tar\.gz$/i],
+              "linux-x64-deb": [/_amd64\.deb$/i],
+              "linux-x64-appimage": [/-linux-x64\.AppImage$/i],
               "linux-arm64": [/-linux-arm64\.AppImage$/i, /_arm64\.deb$/i, /-linux-arm64\.tar\.gz$/i],
+              "linux-arm64-deb": [/_arm64\.deb$/i],
+              "linux-arm64-appimage": [/-linux-arm64\.AppImage$/i],
             };
             const platforms = {};
             for (const [key, patterns] of Object.entries(platformMatchers)) {
