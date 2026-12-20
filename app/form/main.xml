@@ -1,4 +1,4 @@
-<form width="500" height="400" min-width="360" min-height="240" :title="(nosave ? '*' : '') + title" @min="onMin" @close="onClose">
+<form width="800" height="600" min-width="360" min-height="240" :title="(nosave ? '*' : '') + title" @min="onMin" @close="onClose">
     <layout direction="v" style="flex: 1;">
         <menu>
             <menu-item alt="F" :disabled="installingUpdate || closing">

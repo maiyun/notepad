@@ -8,8 +8,8 @@
         "version": "9.0.0"
     },
     "window": {
-        "width": 500,
-        "height": 400,
+        "width": 800,
+        "height": 600,
         "minWidth": 360,
         "minHeight": 240,
         "frame": false,
