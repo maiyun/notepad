@@ -29,7 +29,7 @@
                 </template>
             </menu-item>
         </menu>
-        <text type="multi" :disabled="installingUpdate || closing || openingFiles" :wrap="wordWrap" style="flex: 1; border-width: .5px 0 0 0;" v-model="text" v-model:selection-start="selectionStart" v-model:selection-end="selectionEnd" @input="onInput"></text>
+        <text type="multi" plain="true" :disabled="installingUpdate || closing || openingFiles" :wrap="wordWrap" style="flex: 1;" v-model="text" v-model:selection-start="selectionStart" v-model:selection-end="selectionEnd" @input="onInput"></text>
     </layout>
     <!-- 状态栏置于 Form 页脚，缩放握柄由框架预留空间。 -->
     <template v-slot:footer>
