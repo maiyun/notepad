@@ -1,122 +1,27 @@
 {
   "name": "clickgo-notepad",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "description": "A lightweight text editor for web and desktop, primarily showcasing the ClickGo framework series.",
   "type": "module",
   "keywords": [
-    "notepad"
+    "notepad",
+    "clickgo"
   ],
-  "main": "./dist/index.js",
   "author": {
     "name": "MAIYUN.NET",
     "email": "maiyun.net@gmail.com"
   },
-  "desktopName": "net.maiyun.clickgo-notepad.desktop",
   "license": "AGPL-3.0",
   "scripts": {
-    "build": "tsc && clickgo --app ./dist/app",
+    "build": "tsc && clickgo --app ./app --save ./web/app",
     "check": "tsc --noEmit --pretty false",
-    "test": "node dist/abox/test/text.mjs && node --experimental-vm-modules dist/abox/test/commands.mjs && node --experimental-vm-modules dist/abox/test/close.mjs && node --experimental-vm-modules dist/abox/test/open-file.mjs && node --experimental-vm-modules dist/abox/test/native-open-file.mjs && node --experimental-vm-modules dist/abox/test/encoding.mjs",
-    "test:mcp": "clickgo --run ./dist/abox/test/mcp-desktop.mjs",
-    "sass": "sass --watch dist/:dist/ --style compressed --no-source-map"
-  },
-  "build": {
-    "appId": "net.maiyun.clickgo-notepad",
-    "productName": "ClickGo Notepad",
-    "publish": {
-      "provider": "github",
-      "owner": "maiyun",
-      "repo": "notepad",
-      "releaseType": "release"
-    },
-    "win": {
-      "target": [
-        "portable",
-        "nsis"
-      ],
-      "icon": "./doc/logo.ico"
-    },
-    "nsis": {
-      "artifactName": "${name}-Setup-${version}-${arch}.${ext}",
-      "oneClick": false,
-      "allowElevation": true,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
-    },
-    "portable": {
-      "artifactName": "${name}-Portable-${version}-${arch}.${ext}"
-    },
-    "linux": {
-      "artifactName": "${name}-${version}-${arch}.${ext}",
-      "target": [
-        {
-          "target": "AppImage",
-          "arch": [
-            "x64",
-            "arm64"
-          ]
-        },
-        {
-          "target": "deb",
-          "arch": [
-            "x64",
-            "arm64"
-          ]
-        },
-        {
-          "target": "rpm",
-          "arch": [
-            "x64",
-            "arm64"
-          ]
-        }
-      ],
-      "icon": "./doc/logo.png",
-      "category": "Utility",
-      "syncDesktopName": true
-    },
-    "mac": {
-      "artifactName": "${name}-${version}-mac-${arch}.${ext}",
-      "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "x64",
-            "arm64"
-          ]
-        },
-        {
-          "target": "zip",
-          "arch": [
-            "x64",
-            "arm64"
-          ]
-        }
-      ],
-      "icon": "./doc/logo.png",
-      "category": "public.app-category.utilities"
-    },
-    "files": [
-      "dist/**/*",
-      "doc/logo.png",
-      "!dist/app/**/*",
-      "!dist/*.ts",
-      "!dist/*.scss",
-      "!dist/abox/test/**/*",
-      "!**/AGENTS.md"
-    ],
-    "directories": {
-      "output": "build"
-    }
+    "run": "tsc && clickgo --run .",
+    "test": "node abox/test/text.mjs && node --experimental-vm-modules abox/test/commands.mjs && node --experimental-vm-modules abox/test/close.mjs && node --experimental-vm-modules abox/test/open-file.mjs && node --experimental-vm-modules abox/test/encoding.mjs",
+    "sass": "sass --watch web/:web/ app/:app/ --style compressed --no-source-map"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "^2.3.1",
     "@types/node": "^26.5.1",
-    "clickgo": "^7.3.1",
+    "clickgo": "^9.0.0",
     "typescript": "^6.0.3"
-  },
-  "dependencies": {
-    "clickgo-native": "^3.2.0"
   }
 }

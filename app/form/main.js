@@ -308,7 +308,7 @@ export default class extends clickgo.form.AbstractForm {
         this.openingFiles = true;
         try {
             if (!path) {
-                const paths = await clickgo.native.open({ 'filters': fileFilters });
+                const paths = await clickgo.native.open({ 'filters': fileFilters }, this);
                 path = paths?.[0];
             }
             if (!path || signal?.aborted) {
@@ -354,7 +354,7 @@ export default class extends clickgo.form.AbstractForm {
         this._saving = true;
         const revision = this.revision;
         try {
-            const path = this.file || await clickgo.native.save({ 'filters': fileFilters });
+            const path = this.file || await clickgo.native.save({ 'filters': fileFilters }, this);
             if (!path || signal?.aborted || revision !== this.revision) {
                 return false;
             }
@@ -372,7 +372,7 @@ export default class extends clickgo.form.AbstractForm {
         this._saving = true;
         const revision = this.revision;
         try {
-            path ??= await clickgo.native.save({ 'filters': fileFilters }) || undefined;
+            path ??= await clickgo.native.save({ 'filters': fileFilters }, this) || undefined;
             if (!path || signal?.aborted || revision !== this.revision) {
                 return false;
             }

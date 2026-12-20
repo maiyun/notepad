@@ -5,8 +5,11 @@
 node_modules/
 .npmrc
 .DS_Store
+Thumbs.db
 *.d.ts
 !/types/*.d.ts
 package-lock.json
 
-build/
+release/
+web/app.cga
+app/app.pack.js

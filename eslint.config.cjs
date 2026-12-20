@@ -46,7 +46,7 @@ module.exports = [
         }
     },
     {
-        files: ['dist/**/abox/**/*.ts'],
+        files: ['app/**/abox/**/*.ts', 'abox/**/*.ts'],
         rules: aboxStyleRules,
     },
 ];

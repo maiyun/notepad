@@ -1,4 +1,4 @@
-// Run after TypeScript compilation: node --experimental-vm-modules dist/abox/test/commands.mjs
+// Run after TypeScript compilation: node --experimental-vm-modules abox/test/commands.mjs
 import assert from 'node:assert/strict';
 import * as encodingApi from './encoding-api.mjs';
 import * as textApi from '../../app/lib/text.js';

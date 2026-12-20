@@ -1,0 +1,51 @@
+{
+    "id": "net.maiyun.clickgo-notepad",
+    "name": "ClickGo Notepad",
+    "version": "4.0.0",
+    "app": "app.cga",
+    "icon": "logo.png",
+    "clickgo": {
+        "version": "9.0.0"
+    },
+    "window": {
+        "width": 500,
+        "height": 400,
+        "minWidth": 360,
+        "minHeight": 240,
+        "frame": false,
+        "resizable": true,
+        "showOnStart": true,
+        "quitOnClose": true,
+        "background": "hsl(167, 62%, 54%)"
+    },
+    "tray": {
+        "enabled": false
+    },
+    "singleInstance": true,
+    "openFiles": true,
+    "mcp": {
+        "enabled": true,
+        "discovery": true,
+        "autoStart": true
+    },
+    "update": {
+        "enabled": false
+    },
+    "permissions": [
+        "window.*",
+        "system.*",
+        "storage.app",
+        "mcp.info",
+        "update.*",
+        "fs.*"
+    ],
+    "pregrant": "all",
+    "build": {
+        "outDir": "release",
+        "icon": "icons/icon.png",
+        "shellVersion": "4.0.2",
+        "description": "A lightweight text editor for web and desktop, primarily showcasing the ClickGo framework series.",
+        "author": "MAIYUN.NET <maiyun.net@gmail.com>",
+        "categories": ["Utility"]
+    }
+}

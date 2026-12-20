@@ -1,4 +1,4 @@
-// Run after TypeScript compilation: node --experimental-vm-modules dist/abox/test/close.mjs
+// Run after TypeScript compilation: node --experimental-vm-modules abox/test/close.mjs
 import assert from 'node:assert/strict';
 import * as textApi from '../../app/lib/text.js';
 import { readFile } from 'node:fs/promises';

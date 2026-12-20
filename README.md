@@ -1,9 +1,10 @@
 # ClickGo Notepad
-A lightweight text editor for web and desktop, primarily showcasing the ClickGo framework series.
 
-<p align="center"><img src="doc/form.png" alt="ClickGo Notpad"></p>
+A lightweight text editor for web and desktop, showcasing the [ClickGo](https://github.com/maiyun/clickgo) and [ClickGo Native](https://github.com/maiyun/clickgo-native) framework series.
 
-You need to install [ClickGo Compiler](https://github.com/maiyun/clickgo-compiler) globally first.
+<p align="center"><img src="doc/form.png" alt="ClickGo Notepad"></p>
+
+Install [ClickGo Compiler](https://github.com/maiyun/clickgo-compiler) globally first:
 
 ```sh
 npm install -g clickgo-compiler
@@ -11,19 +12,35 @@ npm install -g clickgo-compiler
 
 ## Run
 
-Install dependencies with `npm install`, then run `npm run build` to compile TypeScript and generate `dist/app.cga`.
+Install dependencies, compile TypeScript, and run the desktop app:
 
-Run `clickgo --run ./dist/index` to start the app.
+```sh
+npm install
+npm run build
+clickgo --run .
+```
+
+To use the China download mirror for the desktop shell:
+
+```sh
+clickgo --run . --mirror cn
+```
 
 ## Build
 
-Run `clickgo --native` to build the app.
+Package desktop installers for the current platform (or target platforms):
 
-### CN Mirror
+```sh
+# Package for the current host platform
+clickgo --native .
 
-Run `clickgo --native --mirror cn`.
+# Cross-package for specific platforms and formats
+clickgo --native . --platform linux --arch x64 --format deb,tar.gz,appimage
+clickgo --native . --platform win --arch x64 --format zip,nsis
+clickgo --native . --platform mac --arch arm64 --format dmg,zip
+```
 
-On macOS, run `clickgo --native --platform mac --mirror cn` to build DMG and ZIP packages for x64 and arm64. The existing PNG supplies the application icon. Release auto-updates require a signed application; supply signing credentials through the build environment and publish the generated ZIP, `latest-mac.yml` and matching release files together.
+Add `--mirror cn` to use the China download mirror.
 
 ## Opening files
 
@@ -31,18 +48,14 @@ In desktop builds, opening a local text-based file such as `.txt` or `.json` thr
 
 ## Update checks
 
-Installed desktop builds check for new versions at startup. Select **View → Check for Updates** (`Ctrl+U`) to check manually. When an update is available, choose **Download**, then **Restart and Install**. Unsaved documents must be saved before installation. Choose **Later** to continue working; check again to install an already downloaded update. Updates are disabled in web, development, and Windows portable builds.
-
-Configure the update source using `build.publish` in [package.json](./package.json). Update metadata examples for each platform are in [yml/](./yml/README.md). For release setup and publishing instructions, see the [electron-updater guide](https://www.electron.build/v26/docs/features/auto-update/).
+Select **View → Check for Updates** (`Ctrl+U`) to check manually. When an update is available, choose **Download**, then **Restart and Install**. Unsaved documents must be saved before installation. Choose **Later** to continue working; check again to install an already downloaded update. Configure `update` in [web/manifest.json](./web/manifest.json) to enable software updates for your release channel.
 
 ## AI access
 
-Open **View → AI Access** and copy the guide to your AI client to read, edit, open and save documents. Web supports JavaScript and WebMCP where available; desktop also supports HTTP MCP, stdio and CLI, with automatic startup when needed. The client discovers commands and their parameters after connecting.
+Open **View → AI Access** and copy the guide to your AI client to read, edit, open, and save documents. Web supports JavaScript and WebMCP where available; desktop also supports local Streamable HTTP MCP, stdio, and CLI. The client discovers commands and their parameters after connecting.
 
-For HTTP, select **Show HTTP connection settings**. Keep the token private and obtain fresh settings after restarting. Desktop clients use Notepad's executable without installing Node.js.
-
-## Description
-This project is a demonstration of how to use *ClickGo Native* to compile *ClickGo* projects for *macOS*, *Windows*, and *Linux*. Please note: the project itself is not a production-ready application and serves no practical purpose beyond showcasing the build process.
+For HTTP, select **Show HTTP connection settings**. Keep the token private and obtain fresh settings after restarting.
 
 ## License
-This project is published under [AGPL-3.0](./LICENSE) license.
+
+This project is published under the [AGPL-3.0](./LICENSE) license.
