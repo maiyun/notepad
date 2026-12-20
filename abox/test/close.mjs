@@ -20,13 +20,13 @@ const mod = new SourceTextModule(await readFile(new URL('../../app/form/main.js'
 const textModule = new SyntheticModule(Object.keys(textApi), function() {
     for (const [name, value] of Object.entries(textApi)) { this.setExport(name, value); }
 });
-const ai = new SyntheticModule(['default'], function() {
+const encoding = new SyntheticModule(['default'], function() {
     this.setExport('default', class {});
 });
 const commands = new SyntheticModule(['register'], function() {
     this.setExport('register', () => {});
 });
-await mod.link(name => name === 'clickgo' ? clickgo : name.endsWith('/text') ? textModule : name.endsWith('/command') ? commands : ai);
+await mod.link(name => name === 'clickgo' ? clickgo : name.endsWith('/text') ? textModule : name.endsWith('/command') ? commands : encoding);
 await mod.evaluate();
 const Main = mod.namespace.default;
 const dirty = () => {

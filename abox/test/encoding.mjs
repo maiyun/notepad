@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { SourceTextModule, SyntheticModule } from 'node:vm';
 import * as codec from './encoding-api.mjs';
+import * as textApi from '../../app/lib/text.js';
 
 const files = new Map();
 const written = [];
@@ -22,9 +23,12 @@ const clickgo = new SyntheticModule(['form', 'tool', 'fs', 'isNative', 'command'
     this.setExport('command', {});
 });
 const registry = new SyntheticModule(['register'], function() { this.setExport('register', () => {}); });
-const other = new SyntheticModule(['default'], function() { this.setExport('default', class {}); });
+const textModule = new SyntheticModule(Object.keys(textApi), function() {
+    for (const [name, value] of Object.entries(textApi)) { this.setExport(name, value); }
+});
+const encoding = new SyntheticModule(['default'], function() { this.setExport('default', class {}); });
 const module = new SourceTextModule(await readFile(new URL('../../app/form/main.js', import.meta.url), 'utf8'));
-await module.link(name => name === 'clickgo' ? clickgo : name.endsWith('/command') ? registry : other);
+await module.link(name => name === 'clickgo' ? clickgo : name.endsWith('/text') ? textModule : name.endsWith('/command') ? registry : encoding);
 await module.evaluate();
 const Main = module.namespace.default;
 const state = form => ({ file: form.file, text: form.text, encoding: form.encoding, bom: form.bom, unsaved: form.nosave, revision: form.revision });

@@ -1,6 +1,7 @@
 import * as clickgo from 'clickgo';
 import encodingFrm from './encoding/encoding';
 import * as lCommand from '../lib/command';
+import * as lText from '../lib/text';
 const fileFilters = [
     {
         'name': 'Text Files',
@@ -13,7 +14,10 @@ const fileFilters = [
 ];
 export default class extends clickgo.form.AbstractForm {
     title = 'New file - ClickGo Notepad';
-    access = { 'openFiles': [] };
+    access = {
+        'openFiles': [],
+        'stopThemeWatch': null,
+    };
     encoding = 'utf-8';
     bom = false;
     get encodingLabel() {
@@ -50,30 +54,22 @@ export default class extends clickgo.form.AbstractForm {
         return true;
     }
     get characterCount() {
-        return Array.from(this.text).length;
+        return lText.summarize(this.text).characterCount;
     }
     get lineCount() {
-        return this.text.split(/\r\n|\r|\n/).length;
+        return lText.summarize(this.text).lineCount;
     }
     get selectionCount() {
-        const start = Math.max(0, Math.min(this.selectionStart, this.selectionEnd, this.text.length));
-        const end = Math.max(0, Math.min(Math.max(this.selectionStart, this.selectionEnd), this.text.length));
-        return Array.from(this.text.slice(start, end)).length;
+        return lText.countSelection(this.text, this.selectionStart, this.selectionEnd);
     }
     get cursorLine() {
-        return this._cursorParts.length;
+        return lText.cursorPosition(this.text, this.selectionEnd).line;
     }
     get cursorColumn() {
-        return Array.from(this._cursorParts[this._cursorParts.length - 1] ?? '').length + 1;
+        return lText.cursorPosition(this.text, this.selectionEnd).column;
     }
     get lineEnding() {
-        if (this.text.includes('\r\n')) {
-            return 'CRLF';
-        }
-        if (this.text.includes('\r')) {
-            return 'CR';
-        }
-        return 'LF';
+        return lText.summarize(this.text).lineEnding;
     }
     get documentStatus() {
         if (this.updateStatus) {
@@ -93,12 +89,15 @@ export default class extends clickgo.form.AbstractForm {
         }
         return this.nosave ? 'warning' : 'primary';
     }
-    get _cursorParts() {
-        const offset = Math.max(0, Math.min(this.selectionEnd, this.text.length));
-        return this.text.slice(0, offset).split(/\r\n|\r|\n/);
-    }
     onMounted() {
         lCommand.register(this);
+        if (clickgo.modules?.vue?.watch && clickgo.dom?.is) {
+            this.access['stopThemeWatch'] = clickgo.modules.vue.watch(() => clickgo.dom.is.dark, (dark) => {
+                clickgo.theme.setGlobal(dark ? '/clickgo/theme/dark' : '/clickgo/theme/software-light', this).catch(() => {
+                    return;
+                });
+            });
+        }
         if (!clickgo.isNative()) {
             return;
         }
@@ -114,6 +113,10 @@ export default class extends clickgo.form.AbstractForm {
         this.checkUpdates(true).catch(() => {
             return;
         });
+    }
+    onBeforeUnmount() {
+        this.access['stopThemeWatch']?.();
+        this.access['stopThemeWatch'] = null;
     }
     onNativeOpenFiles(paths) {
         const file = paths[0];

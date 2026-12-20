@@ -19,8 +19,7 @@
         "skipLibCheck": true
     },
     "include": [
-        "./app/**/*.ts",
-        "./web/**/*.ts"
+        "./app/**/*.ts"
     ],
     "exclude": [
         "node_modules",

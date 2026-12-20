@@ -16,8 +16,7 @@
     "build": "tsc && clickgo --app ./app --save ./web/app",
     "check": "tsc --noEmit --pretty false",
     "run": "tsc && clickgo --run .",
-    "test": "node abox/test/text.mjs && node --experimental-vm-modules abox/test/commands.mjs && node --experimental-vm-modules abox/test/close.mjs && node --experimental-vm-modules abox/test/open-file.mjs && node --experimental-vm-modules abox/test/encoding.mjs",
-    "sass": "sass --watch web/:web/ app/:app/ --style compressed --no-source-map"
+    "test": "node abox/test/text.mjs && node --experimental-vm-modules abox/test/commands.mjs && node --experimental-vm-modules abox/test/close.mjs && node --experimental-vm-modules abox/test/open-file.mjs && node --experimental-vm-modules abox/test/encoding.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.5.1",

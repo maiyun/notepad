@@ -53,11 +53,11 @@ const clickgo = new SyntheticModule(['form', 'native', 'fs', 'command', 'isNativ
 const textModule = new SyntheticModule(Object.keys(textApi), function() {
     for (const [name, value] of Object.entries(textApi)) { this.setExport(name, value); }
 });
-const ai = new SyntheticModule(['default'], function() { this.setExport('default', class {}); });
+const encoding = new SyntheticModule(['default'], function() { this.setExport('default', class {}); });
 const registry = new SourceTextModule(await readFile(new URL('../../app/lib/command.js', import.meta.url), 'utf8'));
 await registry.link(() => clickgo);
 const main = new SourceTextModule(await readFile(new URL('../../app/form/main.js', import.meta.url), 'utf8'));
-await main.link(name => name === 'clickgo' ? clickgo : name.endsWith('/text') ? textModule : name.endsWith('/command') ? registry : ai);
+await main.link(name => name === 'clickgo' ? clickgo : name.endsWith('/text') ? textModule : name.endsWith('/command') ? registry : encoding);
 await main.evaluate();
 const form = new main.namespace.default();
 form.onMounted();

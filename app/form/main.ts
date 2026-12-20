@@ -1,6 +1,7 @@
 import * as clickgo from 'clickgo';
 import encodingFrm, { type IEncodingChoice } from './encoding/encoding';
 import * as lCommand from '../lib/command';
+import * as lText from '../lib/text';
 
 /** --- 文本文件优先显示常用格式，同时允许用户处理其他纯文本文件 --- */
 const fileFilters = [
@@ -18,8 +19,11 @@ export default class extends clickgo.form.AbstractForm {
 
     public title = 'New file - ClickGo Notepad';
 
-    /** --- 未处理的文件请求，不参与界面响应式状态 --- */
-    public access = { 'openFiles': [] as string[] };
+    /** --- 未处理的文件请求与系统主题监听清理，不参与界面响应式状态 --- */
+    public access = {
+        'openFiles': [] as string[],
+        'stopThemeWatch': null as (() => void) | null,
+    };
 
     /** --- 当前正文的解码及待保存编码，新建默认 UTF-8 --- */
     public encoding: clickgo.tool.TTextEncoding = 'utf-8';
@@ -93,40 +97,32 @@ export default class extends clickgo.form.AbstractForm {
 
     /** --- 文档字符数，Unicode 扩展字符按一个字符计算 --- */
     public get characterCount(): number {
-        return Array.from(this.text).length;
+        return lText.summarize(this.text).characterCount;
     }
 
     /** --- 文档总行数，空文档也有第一行 --- */
     public get lineCount(): number {
-        return this.text.split(/\r\n|\r|\n/).length;
+        return lText.summarize(this.text).lineCount;
     }
 
     /** --- 当前选中的字符数 --- */
     public get selectionCount(): number {
-        const start = Math.max(0, Math.min(this.selectionStart, this.selectionEnd, this.text.length));
-        const end = Math.max(0, Math.min(Math.max(this.selectionStart, this.selectionEnd), this.text.length));
-        return Array.from(this.text.slice(start, end)).length;
+        return lText.countSelection(this.text, this.selectionStart, this.selectionEnd);
     }
 
     /** --- 光标所在行 --- */
     public get cursorLine(): number {
-        return this._cursorParts.length;
+        return lText.cursorPosition(this.text, this.selectionEnd).line;
     }
 
     /** --- 光标所在列，Unicode 扩展字符按一列计算 --- */
     public get cursorColumn(): number {
-        return Array.from(this._cursorParts[this._cursorParts.length - 1] ?? '').length + 1;
+        return lText.cursorPosition(this.text, this.selectionEnd).column;
     }
 
     /** --- 当前文档的换行符类型 --- */
     public get lineEnding(): 'CRLF' | 'CR' | 'LF' {
-        if (this.text.includes('\r\n')) {
-            return 'CRLF';
-        }
-        if (this.text.includes('\r')) {
-            return 'CR';
-        }
-        return 'LF';
+        return lText.summarize(this.text).lineEnding;
     }
 
     /** --- 状态栏左侧文本 --- */
@@ -151,18 +147,25 @@ export default class extends clickgo.form.AbstractForm {
         return this.nosave ? 'warning' : 'primary';
     }
 
-    /** --- 光标前的各行内容 --- */
-    private get _cursorParts(): string[] {
-        const offset = Math.max(0, Math.min(this.selectionEnd, this.text.length));
-        return this.text.slice(0, offset).split(/\r\n|\r|\n/);
-    }
-
     /**
-     * --- 启动后自动检测，只有发现新版本时才提示 ---
+     * --- 启动后注册命令、监听系统亮/暗色切换并自动检测更新 ---
      * @returns 无
      */
     public onMounted(): void {
         lCommand.register(this);
+        if (clickgo.modules?.vue?.watch && clickgo.dom?.is) {
+            this.access['stopThemeWatch'] = clickgo.modules.vue.watch(
+                () => clickgo.dom.is.dark,
+                (dark: boolean): void => {
+                    clickgo.theme.setGlobal(
+                        dark ? '/clickgo/theme/dark' : '/clickgo/theme/software-light',
+                        this,
+                    ).catch((): void => {
+                        return;
+                    });
+                },
+            );
+        }
         if (!clickgo.isNative()) {
             return;
         }
@@ -178,6 +181,15 @@ export default class extends clickgo.form.AbstractForm {
         this.checkUpdates(true).catch((): void => {
             return;
         });
+    }
+
+    /**
+     * --- 窗体销毁前释放系统主题监听 ---
+     * @returns 无
+     */
+    public onBeforeUnmount(): void {
+        this.access['stopThemeWatch']?.();
+        this.access['stopThemeWatch'] = null;
     }
 
     /**

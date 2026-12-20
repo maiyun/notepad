@@ -17,7 +17,7 @@
 
 - App 固定标识为 `net.maiyun.clickgo-notepad`，在 `app/config.json` 与 `web/manifest.json` 保持一致；Native 持久存储按此标识区分。
 - 窗口尺寸（`width: 500`、`height: 400`、`minWidth: 360`、`minHeight: 240`）、无边框（`frame: false`）、背景色、权限上限（`permissions` / `pregrant`）、单实例（`singleInstance: true`）、文件关联/拖入（`openFiles: true`）、本地 MCP（`mcp`）及打包配置（`build`）统一声明在 `web/manifest.json`。
-- `web/index.html` 与 `web/browser.ts` 提供网页与桌面共用的启动页和主题初始化（主色 `oklch(.78 .13 175)`、`/clickgo/theme/light`）；`web/manifest.json` 的 `clickgo.version` 与 `web/index.html` 的 importmap 保持同步。
+- 使用 ClickGo Native 内置启动页（图标 `web/logo.png`）；`app/app.ts` 启动时设置主色 `oklch(.78 .13 175)` 并按 `clickgo.dom.is.dark` 加载 `/clickgo/theme/software-light`（亮色）或 `/clickgo/theme/dark`（暗色），主 Form 挂载后监听 `clickgo.dom.is.dark` 随系统切换并在卸载时释放。
 - 桌面打包图标使用单张 `icons/icon.png`（由 `web/manifest.json` 的 `build.icon` 指定），打包时自动转换为各平台所需图标格式。
 - File → Exit 和 Form 的 `@close` 共用 `exit()`，未保存时使用 ClickGo `confirm`（保存 / 放弃 / 取消）；取消保存、保存失败或正在写入时不关闭。确认期间锁定编辑并防止重复确认。全新空文档可直接关闭，已打开文件清空后仍须确认。
 - 新空白文档为未修改，状态显示 Ready；只有正文实际变化才递增 revision 并标记未保存。打开/新建同步输入基线，更新检测及内容未变的输入通知不改文档状态；未命名的空文档仍可首次保存。
