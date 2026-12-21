@@ -19,7 +19,7 @@
 
 - App 固定标识为 `net.maiyun.clickgo-notepad`，在 `app/config.json` 与 `web/manifest.json` 保持一致；Native 持久存储按此标识区分。
 - 窗口尺寸（`width: 800`、`height: 600`、`minWidth: 360`、`minHeight: 240`）、无边框（`frame: false`）、背景色、权限上限（`permissions` / `pregrant`）、单实例（`singleInstance: true`）、文件关联/拖入（`openFiles: true`）、本地 MCP（`mcp`）及打包配置（`build`）统一声明在 `web/manifest.json`。
-- 使用 ClickGo Native 内置启动页（图标 `web/logo.png`）；`app/app.ts` 启动时设置主色 `oklch(.78 .13 175)` 并按 `clickgo.dom.is.dark` 加载 `/clickgo/theme/software-light`（亮色）或 `/clickgo/theme/dark`（暗色），主 Form 挂载后监听 `clickgo.dom.is.dark` 随系统切换并在卸载时释放。
+- 使用 ClickGo Native 内置启动页（图标 `web/logo.png`），窗体标题栏使用包内图标 `/package/res/icon.png`；`app/app.ts` 启动时设置主色 `oklch(.78 .13 175)` 并按持久化主题偏好（`system` 时跟随 `clickgo.dom.is.dark`）加载 `/clickgo/theme/software-light`（亮色）或 `/clickgo/theme/software-dark`（暗色），主 Form 挂载后恢复 `clickgo.storage` 中的视图偏好（自动换行、状态栏、行间距、字号、字体、主题）并在 `theme === 'system'` 时监听 `clickgo.dom.is.dark` 随系统切换、卸载时释放。
 - 桌面打包图标使用单张 `icons/icon.png`（由 `web/manifest.json` 的 `build.icon` 指定），打包时自动转换为各平台所需图标格式。
 - File → Exit 和 Form 的 `@close` 共用 `exit()`，未保存时使用 ClickGo `confirm`（保存 / 放弃 / 取消）；取消保存、保存失败或正在写入时不关闭。确认期间锁定编辑并防止重复确认。全新空文档可直接关闭，已打开文件清空后仍须确认。
 - 新空白文档为未修改，状态显示 Ready；只有正文实际变化才递增 revision 并标记未保存。打开/新建同步输入基线，更新检测及内容未变的输入通知不改文档状态；未命名的空文档仍可首次保存。
@@ -39,4 +39,4 @@
 
 - `app/lib/command.ts` 在主 Form 挂载时注册公开命令，框架随 Form 销毁自动解除；菜单、快捷键和代理共用命令及文件操作。命令名稳定，不嵌入 `taskId` 或 `formId`，Notepad 保持单文档。
 - `document.read` 分页返回 UTF-16 偏移与修订号；编辑、新建、打开和保存要求 `expectedRevision`。用户输入、代理编辑、文档切换及保存到新路径更新 `revision`；旧快照不执行修改。编辑只更改内存，保存失败不提交新文件身份，写入期间新增编辑仍未保存。
-- `web/manifest.json` 启用 `mcp`（`enabled: true`、`discovery: true`、`autoStart: true`）并授予 `mcp.info` 权限。View → AI Access 直接调用框架内置 `clickgo.command.showAgentGuide(this)` 展示网页、MCP、CLI 接入说明与公开命令面板，无需自建 AI 说明窗体。公开命令与默认说明不包含凭据。
+- `web/manifest.json` 启用 `mcp`（`enabled: true`、`discovery: true`、`autoStart: true`）并授予 `mcp.info` 权限。Help → AI Access 直接调用框架内置 `clickgo.command.showAgentGuide(this)` 展示网页、MCP、CLI 接入说明与公开命令面板，无需自建 AI 说明窗体。公开命令与默认说明不包含凭据。

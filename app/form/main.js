@@ -37,6 +37,18 @@ export default class extends clickgo.form.AbstractForm {
     selectionStart = 0;
     selectionEnd = 0;
     wordWrap = true;
+    showStatusBar = true;
+    lineHeight = '1.4';
+    fontSize = '13';
+    fontFamily = 'system';
+    theme = 'system';
+    get editorStyle() {
+        return {
+            'line-height': this.lineHeight,
+            'font-size': `${this.fontSize}px`,
+            'font-family': this.fontFamily === 'mono' ? 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace' : 'inherit',
+        };
+    }
     checkingUpdate = false;
     updateStatus = '';
     installingUpdate = false;
@@ -90,12 +102,13 @@ export default class extends clickgo.form.AbstractForm {
         return this.nosave ? 'warning' : 'primary';
     }
     onMounted() {
+        this._restoreViewPreferences();
         lCommand.register(this);
         if (clickgo.modules?.vue?.watch && clickgo.dom?.is) {
-            this.access['stopThemeWatch'] = clickgo.modules.vue.watch(() => clickgo.dom.is.dark, (dark) => {
-                clickgo.theme.setGlobal(dark ? '/clickgo/theme/dark' : '/clickgo/theme/software-light', this).catch(() => {
-                    return;
-                });
+            this.access['stopThemeWatch'] = clickgo.modules.vue.watch(() => clickgo.dom.is.dark, () => {
+                if (this.theme === 'system') {
+                    this._applyTheme();
+                }
             });
         }
         if (!clickgo.isNative()) {
@@ -422,9 +435,105 @@ export default class extends clickgo.form.AbstractForm {
         }
         await clickgo.command.showAgentGuide(this);
     }
+    setWordWrap(enabled) {
+        this.wordWrap = enabled;
+        clickgo.storage?.set(this, 'wordWrap', enabled ? 1 : 0);
+    }
     async toggleWordWrap(event) {
         event.preventDefault();
         await clickgo.command.execute(this, 'editor.wordWrap', { 'enabled': !this.wordWrap });
+    }
+    setStatusBar(enabled) {
+        this.showStatusBar = enabled;
+        clickgo.storage?.set(this, 'statusBar', enabled ? 1 : 0);
+    }
+    async toggleStatusBar(event) {
+        event.preventDefault();
+        await clickgo.command.execute(this, 'editor.statusBar', { 'enabled': !this.showStatusBar });
+    }
+    setLineHeight(value) {
+        this.lineHeight = value;
+        clickgo.storage?.set(this, 'lineHeight', value);
+    }
+    async selectLineHeight(event) {
+        event.preventDefault();
+        const label = event.detail.label;
+        if (typeof label !== 'string' || !lCommand.lineHeights.includes(label)) {
+            return;
+        }
+        await clickgo.command.execute(this, 'editor.lineHeight', { 'value': label });
+    }
+    setFontSize(value) {
+        this.fontSize = value;
+        clickgo.storage?.set(this, 'fontSize', value);
+    }
+    async selectFontSize(event) {
+        event.preventDefault();
+        const label = event.detail.label;
+        if (typeof label !== 'string' || !lCommand.fontSizes.includes(label)) {
+            return;
+        }
+        await clickgo.command.execute(this, 'editor.fontSize', { 'value': label });
+    }
+    setFontFamily(value) {
+        this.fontFamily = value;
+        clickgo.storage?.set(this, 'fontFamily', value);
+    }
+    async selectFontFamily(event) {
+        event.preventDefault();
+        const label = event.detail.label;
+        if (typeof label !== 'string' || !lCommand.fontFamilies.includes(label)) {
+            return;
+        }
+        await clickgo.command.execute(this, 'editor.fontFamily', { 'value': label });
+    }
+    setTheme(value) {
+        this.theme = value;
+        clickgo.storage?.set(this, 'theme', value);
+        this._applyTheme();
+    }
+    async selectTheme(event) {
+        event.preventDefault();
+        const label = event.detail.label;
+        if (typeof label !== 'string' || !lCommand.themeModes.includes(label)) {
+            return;
+        }
+        await clickgo.command.execute(this, 'editor.theme', { 'value': label });
+    }
+    _restoreViewPreferences() {
+        const savedWordWrap = clickgo.storage?.get(this, 'wordWrap');
+        if (savedWordWrap === 0 || savedWordWrap === 1) {
+            this.wordWrap = savedWordWrap === 1;
+        }
+        const savedStatusBar = clickgo.storage?.get(this, 'statusBar');
+        if (savedStatusBar === 0 || savedStatusBar === 1) {
+            this.showStatusBar = savedStatusBar === 1;
+        }
+        const savedLineHeight = clickgo.storage?.get(this, 'lineHeight');
+        if (typeof savedLineHeight === 'string' && lCommand.lineHeights.includes(savedLineHeight)) {
+            this.lineHeight = savedLineHeight;
+        }
+        const savedFontSize = clickgo.storage?.get(this, 'fontSize');
+        if (typeof savedFontSize === 'string' && lCommand.fontSizes.includes(savedFontSize)) {
+            this.fontSize = savedFontSize;
+        }
+        const savedFontFamily = clickgo.storage?.get(this, 'fontFamily');
+        if (typeof savedFontFamily === 'string' && lCommand.fontFamilies.includes(savedFontFamily)) {
+            this.fontFamily = savedFontFamily;
+        }
+        const savedTheme = clickgo.storage?.get(this, 'theme');
+        if (typeof savedTheme === 'string' && lCommand.themeModes.includes(savedTheme)) {
+            this.theme = savedTheme;
+        }
+    }
+    _applyTheme() {
+        if (!clickgo.theme?.setGlobal) {
+            return;
+        }
+        const dark = this.theme === 'dark' || (this.theme === 'system' && !!clickgo.dom?.is?.dark);
+        clickgo.theme.setGlobal(dark ? '/clickgo/theme/software-dark' : '/clickgo/theme/software-light', this).catch(() => {
+            return;
+        });
     }
     onClose(event) {
         if (this.installingUpdate) {

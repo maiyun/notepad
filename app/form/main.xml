@@ -1,4 +1,4 @@
-<form width="800" height="600" min-width="360" min-height="240" :title="(nosave ? '*' : '') + title" @min="onMin" @close="onClose">
+<form width="800" height="600" min-width="360" min-height="240" icon="/package/res/icon.png" :title="(nosave ? '*' : '') + title" @min="onMin" @close="onClose">
     <layout direction="v" style="flex: 1;">
         <menu>
             <menu-item alt="F" :disabled="installingUpdate || closing">
@@ -20,19 +20,73 @@
                 <template v-slot:pop>
                     <menulist>
                         <menulist-item type="check" :model-value="wordWrap" :disabled="commandDisabledReason !== true" @check="toggleWordWrap">Word Wrap</menulist-item>
+                        <menulist-item type="check" :model-value="showStatusBar" :disabled="commandDisabledReason !== true" @check="toggleStatusBar">Status Bar</menulist-item>
                         <menulist-split></menulist-split>
+                        <menulist-item :disabled="commandDisabledReason !== true">
+                            <template v-slot>Line Spacing</template>
+                            <template v-slot:pop>
+                                <menulist>
+                                    <menulist-item type="radio" :model-value="lineHeight" label="1.2" :disabled="commandDisabledReason !== true" @check="selectLineHeight">Compact (1.2)</menulist-item>
+                                    <menulist-item type="radio" :model-value="lineHeight" label="1.4" :disabled="commandDisabledReason !== true" @check="selectLineHeight">Normal (1.4)</menulist-item>
+                                    <menulist-item type="radio" :model-value="lineHeight" label="1.6" :disabled="commandDisabledReason !== true" @check="selectLineHeight">Relaxed (1.6)</menulist-item>
+                                    <menulist-item type="radio" :model-value="lineHeight" label="1.8" :disabled="commandDisabledReason !== true" @check="selectLineHeight">Loose (1.8)</menulist-item>
+                                    <menulist-item type="radio" :model-value="lineHeight" label="2.0" :disabled="commandDisabledReason !== true" @check="selectLineHeight">Double (2.0)</menulist-item>
+                                </menulist>
+                            </template>
+                        </menulist-item>
+                        <menulist-item :disabled="commandDisabledReason !== true">
+                            <template v-slot>Font Size</template>
+                            <template v-slot:pop>
+                                <menulist>
+                                    <menulist-item type="radio" :model-value="fontSize" label="12" :disabled="commandDisabledReason !== true" @check="selectFontSize">12px</menulist-item>
+                                    <menulist-item type="radio" :model-value="fontSize" label="13" :disabled="commandDisabledReason !== true" @check="selectFontSize">13px (Default)</menulist-item>
+                                    <menulist-item type="radio" :model-value="fontSize" label="14" :disabled="commandDisabledReason !== true" @check="selectFontSize">14px</menulist-item>
+                                    <menulist-item type="radio" :model-value="fontSize" label="16" :disabled="commandDisabledReason !== true" @check="selectFontSize">16px</menulist-item>
+                                    <menulist-item type="radio" :model-value="fontSize" label="18" :disabled="commandDisabledReason !== true" @check="selectFontSize">18px</menulist-item>
+                                    <menulist-item type="radio" :model-value="fontSize" label="20" :disabled="commandDisabledReason !== true" @check="selectFontSize">20px</menulist-item>
+                                </menulist>
+                            </template>
+                        </menulist-item>
+                        <menulist-item :disabled="commandDisabledReason !== true">
+                            <template v-slot>Font</template>
+                            <template v-slot:pop>
+                                <menulist>
+                                    <menulist-item type="radio" :model-value="fontFamily" label="system" :disabled="commandDisabledReason !== true" @check="selectFontFamily">System</menulist-item>
+                                    <menulist-item type="radio" :model-value="fontFamily" label="mono" :disabled="commandDisabledReason !== true" @check="selectFontFamily">Monospace</menulist-item>
+                                </menulist>
+                            </template>
+                        </menulist-item>
+                        <menulist-split></menulist-split>
+                        <menulist-item :disabled="commandDisabledReason !== true">
+                            <template v-slot>Theme</template>
+                            <template v-slot:pop>
+                                <menulist>
+                                    <menulist-item type="radio" :model-value="theme" label="system" :disabled="commandDisabledReason !== true" @check="selectTheme">System</menulist-item>
+                                    <menulist-item type="radio" :model-value="theme" label="light" :disabled="commandDisabledReason !== true" @check="selectTheme">Light</menulist-item>
+                                    <menulist-item type="radio" :model-value="theme" label="dark" :disabled="commandDisabledReason !== true" @check="selectTheme">Dark</menulist-item>
+                                </menulist>
+                            </template>
+                        </menulist-item>
+                    </menulist>
+                </template>
+            </menu-item>
+            <menu-item alt="H">
+                <template v-slot>Help</template>
+                <template v-slot:pop>
+                    <menulist>
+                        <menulist-item :disabled="commandDisabledReason !== true" @click="aiAccess">AI Access</menulist-item>
                         <!-- 桌面程序更新检测 -->
                         <menulist-item alt="Ctrl+U" :disabled="checkingUpdate" @click="checkUpdates()">Check for Updates</menulist-item>
-                        <menulist-item :disabled="commandDisabledReason !== true" @click="aiAccess">AI Access</menulist-item>
+                        <menulist-split></menulist-split>
                         <menulist-item @click="about">About</menulist-item>
                     </menulist>
                 </template>
             </menu-item>
         </menu>
-        <text type="multi" plain="true" :disabled="installingUpdate || closing || openingFiles" :wrap="wordWrap" style="flex: 1;" v-model="text" v-model:selection-start="selectionStart" v-model:selection-end="selectionEnd" @input="onInput"></text>
+        <text type="multi" plain="true" :disabled="installingUpdate || closing || openingFiles" :wrap="wordWrap" style="flex: 1;" :style="editorStyle" v-model="text" v-model:selection-start="selectionStart" v-model:selection-end="selectionEnd" @input="onInput"></text>
     </layout>
     <!-- 状态栏置于 Form 页脚，缩放握柄由框架预留空间。 -->
-    <template v-slot:footer>
+    <template v-if="showStatusBar" v-slot:footer>
         <statusbar separator="true">
             <statusbar-item :grow="true" :type="documentStatusType">{{documentStatus}}</statusbar-item>
             <template v-slot:right>

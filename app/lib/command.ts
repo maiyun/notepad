@@ -1,6 +1,30 @@
 import * as clickgo from 'clickgo';
 import type MainFrm from '../form/main';
 
+/** --- 支持的编辑器行间距选项，1.4 与框架默认主题行高一致 --- */
+export const lineHeights = ['1.2', '1.4', '1.6', '1.8', '2.0'] as const;
+
+/** --- 编辑器行间距字面量类型 --- */
+export type TLineHeight = typeof lineHeights[number];
+
+/** --- 支持的编辑器字号选项，13 与框架默认字号一致 --- */
+export const fontSizes = ['12', '13', '14', '16', '18', '20'] as const;
+
+/** --- 编辑器字号字面量类型 --- */
+export type TFontSize = typeof fontSizes[number];
+
+/** --- 支持的编辑器字体选项 --- */
+export const fontFamilies = ['system', 'mono'] as const;
+
+/** --- 编辑器字体字面量类型 --- */
+export type TFontFamily = typeof fontFamilies[number];
+
+/** --- 支持的主题模式选项 --- */
+export const themeModes = ['system', 'light', 'dark'] as const;
+
+/** --- 主题模式字面量类型 --- */
+export type TThemeMode = typeof themeModes[number];
+
 /** --- 本地文件路径按绝对路径校验，禁止空字符 --- */
 const pathSchema: clickgo.command.ISchema = {
     'type': 'string', 'minLength': 1, 'maxLength': 4096,
@@ -29,7 +53,9 @@ function state(form: MainFrm): Record<string, clickgo.command.TJson> {
         'file': form.file, 'revision': form.revision, 'unsaved': form.nosave,
         'length': form.text.length, 'selectionStart': form.selectionStart,
         'selectionEnd': form.selectionEnd, 'wordWrap': form.wordWrap,
-        'encoding': form.encoding, 'bom': form.bom,
+        'statusBar': form.showStatusBar, 'lineHeight': form.lineHeight,
+        'fontSize': form.fontSize, 'fontFamily': form.fontFamily,
+        'theme': form.theme, 'encoding': form.encoding, 'bom': form.bom,
     };
 }
 
@@ -242,7 +268,77 @@ export function register(form: MainFrm): void {
             'exposed': true, 'enabled': enabled,
             'annotations': { 'readOnlyHint': false, 'idempotentHint': true, 'destructiveHint': false, 'openWorldHint': false },
             'execute': (args) => {
-                form.wordWrap = args['enabled'];
+                form.setWordWrap(args['enabled']);
+                return clickgo.command.success(state(form));
+            },
+        }),
+        clickgo.command.register<{ 'enabled': boolean; }>(form, {
+            'name': 'editor.statusBar', 'title': 'Set status bar visibility',
+            'description': 'Show or hide the bottom status bar without changing or saving document text.',
+            'inputSchema': {
+                'type': 'object', 'properties': { 'enabled': { 'type': 'boolean' } },
+                'required': ['enabled'], 'additionalProperties': false,
+            },
+            'exposed': true, 'enabled': enabled,
+            'annotations': { 'readOnlyHint': false, 'idempotentHint': true, 'destructiveHint': false, 'openWorldHint': false },
+            'execute': (args) => {
+                form.setStatusBar(args['enabled']);
+                return clickgo.command.success(state(form));
+            },
+        }),
+        clickgo.command.register<{ 'value': TLineHeight; }>(form, {
+            'name': 'editor.lineHeight', 'title': 'Set line spacing',
+            'description': 'Change visual line spacing without changing or saving document text.',
+            'inputSchema': {
+                'type': 'object', 'properties': { 'value': { 'type': 'string', 'enum': [...lineHeights] } },
+                'required': ['value'], 'additionalProperties': false,
+            },
+            'exposed': true, 'enabled': enabled,
+            'annotations': { 'readOnlyHint': false, 'idempotentHint': true, 'destructiveHint': false, 'openWorldHint': false },
+            'execute': (args) => {
+                form.setLineHeight(args['value']);
+                return clickgo.command.success(state(form));
+            },
+        }),
+        clickgo.command.register<{ 'value': TFontSize; }>(form, {
+            'name': 'editor.fontSize', 'title': 'Set font size',
+            'description': 'Change editor font size in pixels without changing or saving document text.',
+            'inputSchema': {
+                'type': 'object', 'properties': { 'value': { 'type': 'string', 'enum': [...fontSizes] } },
+                'required': ['value'], 'additionalProperties': false,
+            },
+            'exposed': true, 'enabled': enabled,
+            'annotations': { 'readOnlyHint': false, 'idempotentHint': true, 'destructiveHint': false, 'openWorldHint': false },
+            'execute': (args) => {
+                form.setFontSize(args['value']);
+                return clickgo.command.success(state(form));
+            },
+        }),
+        clickgo.command.register<{ 'value': TFontFamily; }>(form, {
+            'name': 'editor.fontFamily', 'title': 'Set font family',
+            'description': 'Switch between the system font and monospace font without changing or saving document text.',
+            'inputSchema': {
+                'type': 'object', 'properties': { 'value': { 'type': 'string', 'enum': [...fontFamilies] } },
+                'required': ['value'], 'additionalProperties': false,
+            },
+            'exposed': true, 'enabled': enabled,
+            'annotations': { 'readOnlyHint': false, 'idempotentHint': true, 'destructiveHint': false, 'openWorldHint': false },
+            'execute': (args) => {
+                form.setFontFamily(args['value']);
+                return clickgo.command.success(state(form));
+            },
+        }),
+        clickgo.command.register<{ 'value': TThemeMode; }>(form, {
+            'name': 'editor.theme', 'title': 'Set theme',
+            'description': 'Switch between system, light and dark themes without changing or saving document text.',
+            'inputSchema': {
+                'type': 'object', 'properties': { 'value': { 'type': 'string', 'enum': [...themeModes] } },
+                'required': ['value'], 'additionalProperties': false,
+            },
+            'exposed': true, 'enabled': enabled,
+            'annotations': { 'readOnlyHint': false, 'idempotentHint': true, 'destructiveHint': false, 'openWorldHint': false },
+            'execute': (args) => {
+                form.setTheme(args['value']);
                 return clickgo.command.success(state(form));
             },
         }),

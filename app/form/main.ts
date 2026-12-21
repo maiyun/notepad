@@ -63,6 +63,30 @@ export default class extends clickgo.form.AbstractForm {
     /** --- 是否自动换行 --- */
     public wordWrap = true;
 
+    /** --- 是否显示底部状态栏 --- */
+    public showStatusBar = true;
+
+    /** --- 编辑器行间距 --- */
+    public lineHeight: lCommand.TLineHeight = '1.4';
+
+    /** --- 编辑器字号（px） --- */
+    public fontSize: lCommand.TFontSize = '13';
+
+    /** --- 编辑器字体 --- */
+    public fontFamily: lCommand.TFontFamily = 'system';
+
+    /** --- 主题模式，system 跟随系统亮/暗色 --- */
+    public theme: lCommand.TThemeMode = 'system';
+
+    /** --- 编辑器文本区域的内联排版样式 --- */
+    public get editorStyle(): Record<string, string> {
+        return {
+            'line-height': this.lineHeight,
+            'font-size': `${this.fontSize}px`,
+            'font-family': this.fontFamily === 'mono' ? 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace' : 'inherit',
+        };
+    }
+
     /** --- 避免重复显示更新检测对话框 --- */
     public checkingUpdate = false;
 
@@ -152,17 +176,15 @@ export default class extends clickgo.form.AbstractForm {
      * @returns 无
      */
     public onMounted(): void {
+        this._restoreViewPreferences();
         lCommand.register(this);
         if (clickgo.modules?.vue?.watch && clickgo.dom?.is) {
             this.access['stopThemeWatch'] = clickgo.modules.vue.watch(
                 () => clickgo.dom.is.dark,
-                (dark: boolean): void => {
-                    clickgo.theme.setGlobal(
-                        dark ? '/clickgo/theme/dark' : '/clickgo/theme/software-light',
-                        this,
-                    ).catch((): void => {
-                        return;
-                    });
+                (): void => {
+                    if (this.theme === 'system') {
+                        this._applyTheme();
+                    }
                 },
             );
         }
@@ -599,6 +621,16 @@ export default class extends clickgo.form.AbstractForm {
     }
 
     /**
+     * --- 更新自动换行并持久化，不影响文档正文或未保存状态 ---
+     * @param enabled 是否开启自动换行
+     * @returns 无
+     */
+    public setWordWrap(enabled: boolean): void {
+        this.wordWrap = enabled;
+        clickgo.storage?.set(this, 'wordWrap', enabled ? 1 : 0);
+    }
+
+    /**
      * --- 通过与代理共用的入口切换换行 ---
      * @param event 菜单操作事件
      * @returns 更新显示
@@ -606,6 +638,171 @@ export default class extends clickgo.form.AbstractForm {
     public async toggleWordWrap(event: clickgo.control.IMenulistItemCheckEvent): Promise<void> {
         event.preventDefault();
         await clickgo.command.execute(this, 'editor.wordWrap', { 'enabled': !this.wordWrap });
+    }
+
+    /**
+     * --- 更新状态栏显示并持久化，不影响文档正文或未保存状态 ---
+     * @param enabled 是否显示状态栏
+     * @returns 无
+     */
+    public setStatusBar(enabled: boolean): void {
+        this.showStatusBar = enabled;
+        clickgo.storage?.set(this, 'statusBar', enabled ? 1 : 0);
+    }
+
+    /**
+     * --- 通过与代理共用的入口切换状态栏 ---
+     * @param event 菜单操作事件
+     * @returns 更新显示
+     */
+    public async toggleStatusBar(event: clickgo.control.IMenulistItemCheckEvent): Promise<void> {
+        event.preventDefault();
+        await clickgo.command.execute(this, 'editor.statusBar', { 'enabled': !this.showStatusBar });
+    }
+
+    /**
+     * --- 更新编辑器行间距并持久化，不影响文档正文或未保存状态 ---
+     * @param value 目标行间距
+     * @returns 无
+     */
+    public setLineHeight(value: lCommand.TLineHeight): void {
+        this.lineHeight = value;
+        clickgo.storage?.set(this, 'lineHeight', value);
+    }
+
+    /**
+     * --- 通过与代理共用的入口切换行间距 ---
+     * @param event 菜单单选事件
+     * @returns 更新显示
+     */
+    public async selectLineHeight(event: clickgo.control.IMenulistItemCheckEvent): Promise<void> {
+        event.preventDefault();
+        const label = event.detail.label;
+        if (typeof label !== 'string' || !(lCommand.lineHeights as readonly string[]).includes(label)) {
+            return;
+        }
+        await clickgo.command.execute(this, 'editor.lineHeight', { 'value': label });
+    }
+
+    /**
+     * --- 更新编辑器字号并持久化，不影响文档正文或未保存状态 ---
+     * @param value 目标字号（px）
+     * @returns 无
+     */
+    public setFontSize(value: lCommand.TFontSize): void {
+        this.fontSize = value;
+        clickgo.storage?.set(this, 'fontSize', value);
+    }
+
+    /**
+     * --- 通过与代理共用的入口切换字号 ---
+     * @param event 菜单单选事件
+     * @returns 更新显示
+     */
+    public async selectFontSize(event: clickgo.control.IMenulistItemCheckEvent): Promise<void> {
+        event.preventDefault();
+        const label = event.detail.label;
+        if (typeof label !== 'string' || !(lCommand.fontSizes as readonly string[]).includes(label)) {
+            return;
+        }
+        await clickgo.command.execute(this, 'editor.fontSize', { 'value': label });
+    }
+
+    /**
+     * --- 更新编辑器字体并持久化，不影响文档正文或未保存状态 ---
+     * @param value 目标字体
+     * @returns 无
+     */
+    public setFontFamily(value: lCommand.TFontFamily): void {
+        this.fontFamily = value;
+        clickgo.storage?.set(this, 'fontFamily', value);
+    }
+
+    /**
+     * --- 通过与代理共用的入口切换字体 ---
+     * @param event 菜单单选事件
+     * @returns 更新显示
+     */
+    public async selectFontFamily(event: clickgo.control.IMenulistItemCheckEvent): Promise<void> {
+        event.preventDefault();
+        const label = event.detail.label;
+        if (typeof label !== 'string' || !(lCommand.fontFamilies as readonly string[]).includes(label)) {
+            return;
+        }
+        await clickgo.command.execute(this, 'editor.fontFamily', { 'value': label });
+    }
+
+    /**
+     * --- 更新主题模式并立即应用，同时持久化 ---
+     * @param value 目标主题模式
+     * @returns 无
+     */
+    public setTheme(value: lCommand.TThemeMode): void {
+        this.theme = value;
+        clickgo.storage?.set(this, 'theme', value);
+        this._applyTheme();
+    }
+
+    /**
+     * --- 通过与代理共用的入口切换主题 ---
+     * @param event 菜单单选事件
+     * @returns 更新显示
+     */
+    public async selectTheme(event: clickgo.control.IMenulistItemCheckEvent): Promise<void> {
+        event.preventDefault();
+        const label = event.detail.label;
+        if (typeof label !== 'string' || !(lCommand.themeModes as readonly string[]).includes(label)) {
+            return;
+        }
+        await clickgo.command.execute(this, 'editor.theme', { 'value': label });
+    }
+
+    /**
+     * --- 从本地存储恢复视图偏好，不触发文档未保存状态 ---
+     * @returns 无
+     */
+    private _restoreViewPreferences(): void {
+        const savedWordWrap = clickgo.storage?.get(this, 'wordWrap');
+        if (savedWordWrap === 0 || savedWordWrap === 1) {
+            this.wordWrap = savedWordWrap === 1;
+        }
+        const savedStatusBar = clickgo.storage?.get(this, 'statusBar');
+        if (savedStatusBar === 0 || savedStatusBar === 1) {
+            this.showStatusBar = savedStatusBar === 1;
+        }
+        const savedLineHeight = clickgo.storage?.get(this, 'lineHeight');
+        if (typeof savedLineHeight === 'string' && (lCommand.lineHeights as readonly string[]).includes(savedLineHeight)) {
+            this.lineHeight = savedLineHeight as lCommand.TLineHeight;
+        }
+        const savedFontSize = clickgo.storage?.get(this, 'fontSize');
+        if (typeof savedFontSize === 'string' && (lCommand.fontSizes as readonly string[]).includes(savedFontSize)) {
+            this.fontSize = savedFontSize as lCommand.TFontSize;
+        }
+        const savedFontFamily = clickgo.storage?.get(this, 'fontFamily');
+        if (typeof savedFontFamily === 'string' && (lCommand.fontFamilies as readonly string[]).includes(savedFontFamily)) {
+            this.fontFamily = savedFontFamily as lCommand.TFontFamily;
+        }
+        const savedTheme = clickgo.storage?.get(this, 'theme');
+        if (typeof savedTheme === 'string' && (lCommand.themeModes as readonly string[]).includes(savedTheme)) {
+            this.theme = savedTheme as lCommand.TThemeMode;
+        }
+    }
+
+    /**
+     * --- 按当前主题模式切换全局主题 ---
+     * @returns 无
+     */
+    private _applyTheme(): void {
+        if (!clickgo.theme?.setGlobal) {
+            return;
+        }
+        const dark = this.theme === 'dark' || (this.theme === 'system' && !!clickgo.dom?.is?.dark);
+        clickgo.theme.setGlobal(
+            dark ? '/clickgo/theme/software-dark' : '/clickgo/theme/software-light',
+            this,
+        ).catch((): void => {
+            return;
+        });
     }
 
     public onClose(event: clickgo.control.IFormCloseEvent): void {

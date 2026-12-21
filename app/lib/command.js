@@ -1,4 +1,8 @@
 import * as clickgo from 'clickgo';
+export const lineHeights = ['1.2', '1.4', '1.6', '1.8', '2.0'];
+export const fontSizes = ['12', '13', '14', '16', '18', '20'];
+export const fontFamilies = ['system', 'mono'];
+export const themeModes = ['system', 'light', 'dark'];
 const pathSchema = {
     'type': 'string', 'minLength': 1, 'maxLength': 4096,
     'pattern': '^(?:/|[A-Za-z]:/)[^\\u0000]*$',
@@ -16,7 +20,9 @@ function state(form) {
         'file': form.file, 'revision': form.revision, 'unsaved': form.nosave,
         'length': form.text.length, 'selectionStart': form.selectionStart,
         'selectionEnd': form.selectionEnd, 'wordWrap': form.wordWrap,
-        'encoding': form.encoding, 'bom': form.bom,
+        'statusBar': form.showStatusBar, 'lineHeight': form.lineHeight,
+        'fontSize': form.fontSize, 'fontFamily': form.fontFamily,
+        'theme': form.theme, 'encoding': form.encoding, 'bom': form.bom,
     };
 }
 function checkRevision(form, revision) {
@@ -216,7 +222,77 @@ export function register(form) {
             'exposed': true, 'enabled': enabled,
             'annotations': { 'readOnlyHint': false, 'idempotentHint': true, 'destructiveHint': false, 'openWorldHint': false },
             'execute': (args) => {
-                form.wordWrap = args['enabled'];
+                form.setWordWrap(args['enabled']);
+                return clickgo.command.success(state(form));
+            },
+        }),
+        clickgo.command.register(form, {
+            'name': 'editor.statusBar', 'title': 'Set status bar visibility',
+            'description': 'Show or hide the bottom status bar without changing or saving document text.',
+            'inputSchema': {
+                'type': 'object', 'properties': { 'enabled': { 'type': 'boolean' } },
+                'required': ['enabled'], 'additionalProperties': false,
+            },
+            'exposed': true, 'enabled': enabled,
+            'annotations': { 'readOnlyHint': false, 'idempotentHint': true, 'destructiveHint': false, 'openWorldHint': false },
+            'execute': (args) => {
+                form.setStatusBar(args['enabled']);
+                return clickgo.command.success(state(form));
+            },
+        }),
+        clickgo.command.register(form, {
+            'name': 'editor.lineHeight', 'title': 'Set line spacing',
+            'description': 'Change visual line spacing without changing or saving document text.',
+            'inputSchema': {
+                'type': 'object', 'properties': { 'value': { 'type': 'string', 'enum': [...lineHeights] } },
+                'required': ['value'], 'additionalProperties': false,
+            },
+            'exposed': true, 'enabled': enabled,
+            'annotations': { 'readOnlyHint': false, 'idempotentHint': true, 'destructiveHint': false, 'openWorldHint': false },
+            'execute': (args) => {
+                form.setLineHeight(args['value']);
+                return clickgo.command.success(state(form));
+            },
+        }),
+        clickgo.command.register(form, {
+            'name': 'editor.fontSize', 'title': 'Set font size',
+            'description': 'Change editor font size in pixels without changing or saving document text.',
+            'inputSchema': {
+                'type': 'object', 'properties': { 'value': { 'type': 'string', 'enum': [...fontSizes] } },
+                'required': ['value'], 'additionalProperties': false,
+            },
+            'exposed': true, 'enabled': enabled,
+            'annotations': { 'readOnlyHint': false, 'idempotentHint': true, 'destructiveHint': false, 'openWorldHint': false },
+            'execute': (args) => {
+                form.setFontSize(args['value']);
+                return clickgo.command.success(state(form));
+            },
+        }),
+        clickgo.command.register(form, {
+            'name': 'editor.fontFamily', 'title': 'Set font family',
+            'description': 'Switch between the system font and monospace font without changing or saving document text.',
+            'inputSchema': {
+                'type': 'object', 'properties': { 'value': { 'type': 'string', 'enum': [...fontFamilies] } },
+                'required': ['value'], 'additionalProperties': false,
+            },
+            'exposed': true, 'enabled': enabled,
+            'annotations': { 'readOnlyHint': false, 'idempotentHint': true, 'destructiveHint': false, 'openWorldHint': false },
+            'execute': (args) => {
+                form.setFontFamily(args['value']);
+                return clickgo.command.success(state(form));
+            },
+        }),
+        clickgo.command.register(form, {
+            'name': 'editor.theme', 'title': 'Set theme',
+            'description': 'Switch between system, light and dark themes without changing or saving document text.',
+            'inputSchema': {
+                'type': 'object', 'properties': { 'value': { 'type': 'string', 'enum': [...themeModes] } },
+                'required': ['value'], 'additionalProperties': false,
+            },
+            'exposed': true, 'enabled': enabled,
+            'annotations': { 'readOnlyHint': false, 'idempotentHint': true, 'destructiveHint': false, 'openWorldHint': false },
+            'execute': (args) => {
+                form.setTheme(args['value']);
                 return clickgo.command.success(state(form));
             },
         }),

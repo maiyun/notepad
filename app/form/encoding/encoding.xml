@@ -1,4 +1,4 @@
-<form title="Text Encoding" width="340" height="auto" min="false" max="false" resize="false" direction="v">
+<form title="Text Encoding" icon="/package/res/icon.png" width="340" height="auto" min="false" max="false" resize="false" direction="v">
     <dialog :buttons="buttons" @select="select" direction="v" width="340">
         <layout direction="v" gutter="10">
             <!-- 不猜测传统编码，由用户指定解码方式。 -->
