@@ -19,7 +19,7 @@
 
 - App 固定标识为 `net.maiyun.clickgo-notepad`，在 `app/config.json` 与 `web/manifest.json` 保持一致；Native 持久存储按此标识区分。
 - 窗口尺寸（`width: 800`、`height: 600`、`minWidth: 360`、`minHeight: 240`）、无边框（`frame: false`）、背景色、权限上限（`permissions` / `pregrant`）、多开（`singleInstance: false`）、文件关联/拖入（`openFiles: true`）、本地 MCP（`mcp`）及打包配置（`build`）统一声明在 `web/manifest.json`。
-- 使用 ClickGo Native 内置启动页（图标 `web/logo.png`），窗体标题栏使用包内图标 `/package/res/icon.png`；`app/app.ts` 启动时设置主色 `oklch(.78 .13 175)` 并按持久化主题偏好（`system` 时跟随 `clickgo.dom.is.dark`）加载 `/clickgo/theme/software-light`（亮色）或 `/clickgo/theme/software-dark`（暗色），主 Form 挂载后恢复 `clickgo.storage` 中的视图偏好（自动换行、状态栏、行间距、字号、字体、主题）并在 `theme === 'system'` 时监听 `clickgo.dom.is.dark` 随系统切换、卸载时释放。
+- 使用 ClickGo Native 内置启动页（`window.splashLogo` 为 `logo.png`，应用主图标与任务栏图标取自 `build.icon` 即 `icons/icon.png`），窗体标题栏使用包内图标 `/package/res/icon.png`；`app/app.ts` 启动时设置主色 `oklch(.78 .13 175)` 并按持久化主题偏好（`system` 时跟随 `clickgo.dom.is.dark`）加载 `/clickgo/theme/software-light`（亮色）或 `/clickgo/theme/software-dark`（暗色），主 Form 挂载后恢复 `clickgo.storage` 中的视图偏好（自动换行、状态栏、行间距、字号、字体、主题）并在 `theme === 'system'` 时监听 `clickgo.dom.is.dark` 随系统切换、卸载时释放。
 - 桌面打包图标使用单张 `icons/icon.png`（由 `web/manifest.json` 的 `build.icon` 指定），打包时自动转换为各平台所需图标格式。
 - File → Exit 和 Form 的 `@close` 共用 `exit()`，未保存时使用 ClickGo `confirm`（保存 / 放弃 / 取消）；取消保存、保存失败或正在写入时不关闭。确认期间锁定编辑并防止重复确认。全新空文档可直接关闭，已打开文件清空后仍须确认。
 - 新空白文档为未修改，状态显示 Ready；只有正文实际变化才递增 revision 并标记未保存。打开/新建同步输入基线，更新检测及内容未变的输入通知不改文档状态；未命名的空文档仍可首次保存。

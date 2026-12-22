@@ -3,7 +3,6 @@
     "name": "ClickGo Notepad",
     "version": "4.0.5",
     "app": "app.cga",
-    "icon": "logo.png",
     "clickgo": {
         "version": "9.0.2"
     },
@@ -12,6 +11,7 @@
         "height": 600,
         "minWidth": 360,
         "minHeight": 240,
+        "splashLogo": "logo.png",
         "frame": false,
         "resizable": true,
         "showOnStart": true,
