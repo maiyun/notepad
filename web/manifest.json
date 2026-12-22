@@ -21,7 +21,7 @@
     "tray": {
         "enabled": false
     },
-    "singleInstance": true,
+    "singleInstance": false,
     "openFiles": true,
     "mcp": {
         "enabled": true,
