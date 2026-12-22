@@ -1,7 +1,7 @@
 {
     "id": "net.maiyun.clickgo-notepad",
     "name": "ClickGo Notepad",
-    "version": "4.0.5",
+    "version": "4.0.6",
     "app": "app.cga",
     "clickgo": {
         "version": "9.1.1"
