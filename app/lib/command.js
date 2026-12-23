@@ -5,8 +5,8 @@ export const fontFamilies = ['system', 'mono'];
 export const themeModes = ['system', 'light', 'dark'];
 const pathSchema = {
     'type': 'string', 'minLength': 1, 'maxLength': 4096,
-    'pattern': '^(?:/|[A-Za-z]:/)[^\\u0000]*$',
-    'description': 'Absolute local file path with forward slashes, without a /storage prefix.',
+    'pattern': '^/[^\\u0000]*$',
+    'description': 'Absolute ClickGo VFS path with forward slashes (e.g. /storage/... or /mounted/...).',
 };
 const revisionSchema = {
     'type': 'integer', 'minimum': 0,
@@ -33,9 +33,12 @@ function checkRevision(form, revision) {
 }
 export function register(form) {
     const enabled = () => form.commandDisabledReason;
-    const nativeEnabled = () => {
-        if (!clickgo.isNative()) {
-            return 'Local files are available in the desktop app.';
+    const fileEnabled = () => {
+        const supported = clickgo.host?.can
+            ? (clickgo.host.can('dialog.open') || clickgo.host.can('fs.storage'))
+            : clickgo.isNative();
+        if (!supported) {
+            return 'File access is not available in the current host.';
         }
         return enabled();
     };
@@ -92,7 +95,7 @@ export function register(form) {
                 'type': 'object', 'properties': { 'expectedRevision': revisionSchema, 'path': pathSchema, 'encoding': encodingSchema },
                 'required': ['expectedRevision'], 'additionalProperties': false,
             },
-            'exposed': true, 'enabled': nativeEnabled, 'permissions': ['root'],
+            'exposed': true, 'enabled': fileEnabled, 'permissions': ['root'],
             'annotations': { 'readOnlyHint': false, 'destructiveHint': true, 'openWorldHint': true },
             'execute': async (args, context) => {
                 const conflict = checkRevision(form, args['expectedRevision']);
@@ -112,7 +115,7 @@ export function register(form) {
                 'type': 'object', 'properties': { 'expectedRevision': revisionSchema },
                 'required': ['expectedRevision'], 'additionalProperties': false,
             },
-            'exposed': true, 'enabled': nativeEnabled, 'permissions': ['root'],
+            'exposed': true, 'enabled': fileEnabled, 'permissions': ['root'],
             'annotations': { 'readOnlyHint': false, 'destructiveHint': true, 'openWorldHint': true, 'consequentialHint': true },
             'execute': async (args, context) => {
                 const conflict = checkRevision(form, args['expectedRevision']);
@@ -132,7 +135,7 @@ export function register(form) {
                 'type': 'object', 'properties': { 'expectedRevision': revisionSchema, 'path': pathSchema },
                 'required': ['expectedRevision'], 'additionalProperties': false,
             },
-            'exposed': true, 'enabled': nativeEnabled, 'permissions': ['root'],
+            'exposed': true, 'enabled': fileEnabled, 'permissions': ['root'],
             'annotations': { 'readOnlyHint': false, 'destructiveHint': true, 'openWorldHint': true, 'consequentialHint': true },
             'execute': async (args, context) => {
                 const conflict = checkRevision(form, args['expectedRevision']);

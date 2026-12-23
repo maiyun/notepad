@@ -13,7 +13,7 @@ let updateFails = false;
 let updateHandler;
 let installResult = { status: 'restarting', currentVersion: '2.0.0', version: '2.1.0' };
 let installCalls = 0;
-let chosenPath = '/tmp/picked.txt';
+let chosenPath = '/storage/tmp/picked.txt';
 let write = async () => true;
 let pick = async () => chosenPath;
 const dialogs = [];
@@ -34,13 +34,14 @@ const command = {
         return definition.execute(args, { signal: new AbortController().signal });
     },
 };
-const clickgo = new SyntheticModule(['form', 'native', 'fs', 'command', 'isNative', 'tool', 'storage', 'theme', 'dom'], function() {
+const clickgo = new SyntheticModule(['form', 'native', 'fs', 'host', 'command', 'isNative', 'tool', 'storage', 'theme', 'dom'], function() {
     this.setExport('form', {
         AbstractForm: class { constructor() { this.formId = 'main'; this.loading = false; } },
         get: () => ({}),
         dialog: async (_current, options) => { dialogs.push(options); return await answer; },
     });
-    this.setExport('native', { save: () => pick(), open: async () => [chosenPath], invoke: async () => [],
+    this.setExport('native', {
+        invoke: async () => [],
         checkUpdates: async () => {
             if (updateFails) { throw new Error('Update service unavailable'); }
             return updateResult;
@@ -48,16 +49,33 @@ const clickgo = new SyntheticModule(['form', 'native', 'fs', 'command', 'isNativ
         downloadUpdate: async () => ({ status: 'downloaded', currentVersion: '2.0.0', version: '2.1.0' }),
         installUpdate: async () => { ++installCalls; return installResult; },
         onUpdateState: (_form, handler) => { updateHandler = handler; }, on() {} });
+    this.setExport('host', {
+        can: (cap) => {
+            if (cap === 'update' || cap === 'fs.storage' || cap === 'dialog.open' || cap === 'dialog.save') {
+                return nativeEnvironment;
+            }
+            return true;
+        },
+    });
     this.setExport('tool', { ...encodingApi, escapeHTML: text => text });
-    this.setExport('fs', { putContent: (...args) => write(...args), getContent: async (_form, path) => Object.hasOwn(contents, path) ? new Blob([contents[path]]) : null });
+    this.setExport('fs', {
+        openDialog: async () => [chosenPath],
+        saveDialog: () => pick(),
+        putContent: (...args) => write(...args),
+        getContent: async (_form, path) => Object.hasOwn(contents, path) ? new Blob([contents[path]]) : null,
+    });
     this.setExport('command', command);
     this.setExport('isNative', () => nativeEnvironment);
     this.setExport('storage', {
-        get: (_form, key) => storageData.get(key),
-        set: (_form, key, value) => { storageData.set(key, value); return true; },
+        get: async (_form, key) => storageData.has(key) ? storageData.get(key) : null,
+        set: async (_form, key, value) => { storageData.set(key, value); return true; },
     });
     this.setExport('theme', {
-        setGlobal: async (path) => { appliedThemes.push(path); },
+        applyMode: async (_current, mode, targets) => {
+            const dark = mode === 'dark' || (mode === 'system' && systemDark);
+            appliedThemes.push({ mode, 'resolved': dark ? targets.dark : targets.light });
+            return 1;
+        },
     });
     this.setExport('dom', {
         is: { get dark() { return systemDark; } },
@@ -73,7 +91,7 @@ const main = new SourceTextModule(await readFile(new URL('../../app/form/main.js
 await main.link(name => name === 'clickgo' ? clickgo : name.endsWith('/text') ? textModule : name.endsWith('/command') ? registry : encoding);
 await main.evaluate();
 const form = new main.namespace.default();
-form.onMounted();
+await form.onMounted();
 assert.equal(definitions.size, 14);
 const run = (name, args) => command.execute(form, name, args);
 
@@ -114,7 +132,7 @@ result = await run('editor.theme', { value: 'dark' });
 assert.equal(result.ok, true);
 assert.equal(form.theme, 'dark');
 assert.equal(storageData.get('theme'), 'dark');
-assert.equal(appliedThemes.at(-1), '/clickgo/theme/software-dark');
+assert.deepEqual(appliedThemes.at(-1), { 'mode': 'dark', 'resolved': '/clickgo/theme/software-dark' });
 assert.equal(form.nosave, false);
 assert.equal(form.revision, 0, 'changing view preferences must not modify document revision');
 let prevented = false;
@@ -128,9 +146,9 @@ assert.equal(storageData.get('statusBar'), 1);
 systemDark = false;
 await form.selectTheme({ preventDefault() {}, detail: { value: 'dark', label: 'system' } });
 assert.equal(form.theme, 'system');
-assert.equal(appliedThemes.at(-1), '/clickgo/theme/software-light');
+assert.deepEqual(appliedThemes.at(-1), { 'mode': 'system', 'resolved': '/clickgo/theme/software-light' });
 const restored = new main.namespace.default();
-restored.onMounted();
+await restored.onMounted();
 assert.equal(restored.wordWrap, false, 'saved wordWrap restores on mount');
 assert.equal(restored.showStatusBar, true, 'saved statusBar restores on mount');
 assert.equal(restored.lineHeight, '1.6', 'saved line spacing restores on mount');
@@ -169,7 +187,7 @@ updateResult = { status: 'up-to-date', currentVersion: '2.0.0' };
 const automaticDialogs = dialogs.length;
 await checkUpdateUnchanged(form, true);
 assert.equal(dialogs.length, automaticDialogs, 'automatic checks do not open a no-update dialog');
-form.onMounted();
+await form.onMounted();
 await new Promise(resolve => setImmediate(resolve));
 updateResult = { status: 'downloaded', currentVersion: '2.0.0', version: '2.1.0' };
 answer = 'Later'; await checkUpdateUnchanged(form);
@@ -191,7 +209,7 @@ installResult = { status: 'error', errorCode: 'install-failed', currentVersion: 
 await form.checkUpdates(); assert.equal(form.installingUpdate, false); assert.equal(form.updateStatus, '');
 nativeEnvironment = false;
 answer = 'Cancel';
-assert.equal((await run('document.open', { expectedRevision: 0, path: '/tmp/source.txt' })).error.code, 'unavailable');
+assert.equal((await run('document.open', { expectedRevision: 0, path: '/storage/tmp/source.txt' })).error.code, 'unavailable');
 result = await run('document.replace', { expectedRevision: 0, text: 'A🌍\nB' });
 assert.equal(result.data.revision, 1);
 assert.equal(form.nosave, true);
@@ -227,13 +245,13 @@ form.text = 'To save';
 form.onInput();
 const beforeSave = form.revision;
 write = async () => false;
-await run('document.saveAs', { expectedRevision: beforeSave, path: '/tmp/new.txt' });
+await run('document.saveAs', { expectedRevision: beforeSave, path: '/storage/tmp/new.txt' });
 assert.equal(form.file, '', 'failed write keeps original file identity');
 assert.equal(form.nosave, true);
 write = async () => true;
-result = await run('document.saveAs', { expectedRevision: beforeSave, path: '/tmp/new.txt' });
+result = await run('document.saveAs', { expectedRevision: beforeSave, path: '/storage/tmp/new.txt' });
 assert.equal(result.ok, true);
-assert.equal(form.file, '/tmp/new.txt');
+assert.equal(form.file, '/storage/tmp/new.txt');
 assert.equal(form.nosave, false);
 // New edits during a pending write remain dirty; commands sharing that document are unavailable.
 form.text = 'Snapshot';
@@ -257,28 +275,28 @@ let writes = 0;
 write = async () => { ++writes; return true; };
 const cancelled = form.saveDocumentAs(undefined, controller.signal);
 controller.abort();
-finishPick('/tmp/cancelled.txt');
+finishPick('/storage/tmp/cancelled.txt');
 assert.equal(await cancelled, false);
 assert.equal(writes, 0);
-assert.equal(form.file, '/tmp/new.txt');
+assert.equal(form.file, '/storage/tmp/new.txt');
 // Editing during path selection also prevents writing an unapproved newer revision.
 const choosing = form.saveDocumentAs();
 form.text = 'Changed while choosing';
 form.onInput();
-finishPick('/tmp/changed.txt');
+finishPick('/storage/tmp/changed.txt');
 assert.equal(await choosing, false);
 assert.equal(writes, 0);
 // Cancelling after an unsaved confirmation cannot trigger its Save action.
 let finishDialog;
 answer = new Promise(resolve => { finishDialog = resolve; });
 const openController = new AbortController();
-const opening = form.openDocument('/tmp/source.txt', openController.signal);
+const opening = form.openDocument('/storage/tmp/source.txt', openController.signal);
 openController.abort();
 finishDialog('Save');
 assert.equal(await opening, false);
 contents['/storage/tmp/empty.txt'] = '';
 const openedEmpty = new main.namespace.default();
-assert.equal(await openedEmpty.openDocument('/tmp/empty.txt'), true);
+assert.equal(await openedEmpty.openDocument('/storage/tmp/empty.txt'), true);
 assert.equal(openedEmpty.nosave, false);
 const loadedRevision = openedEmpty.revision;
 openedEmpty.onInput();

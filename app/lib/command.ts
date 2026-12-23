@@ -25,11 +25,11 @@ export const themeModes = ['system', 'light', 'dark'] as const;
 /** --- 主题模式字面量类型 --- */
 export type TThemeMode = typeof themeModes[number];
 
-/** --- 本地文件路径按绝对路径校验，禁止空字符 --- */
+/** --- ClickGo 标准虚拟路径校验，禁止空字符 --- */
 const pathSchema: clickgo.command.ISchema = {
     'type': 'string', 'minLength': 1, 'maxLength': 4096,
-    'pattern': '^(?:/|[A-Za-z]:/)[^\\u0000]*$',
-    'description': 'Absolute local file path with forward slashes, without a /storage prefix.',
+    'pattern': '^/[^\\u0000]*$',
+    'description': 'Absolute ClickGo VFS path with forward slashes (e.g. /storage/... or /mounted/...).',
 };
 
 /** --- 每次修改必须基于刚读取的文档快照 --- */
@@ -79,9 +79,12 @@ function checkRevision(form: MainFrm, revision: number): clickgo.command.TResult
  */
 export function register(form: MainFrm): void {
     const enabled = (): string | true => form.commandDisabledReason;
-    const nativeEnabled = (): string | true => {
-        if (!clickgo.isNative()) {
-            return 'Local files are available in the desktop app.';
+    const fileEnabled = (): string | true => {
+        const supported = clickgo.host?.can
+            ? (clickgo.host.can('dialog.open') || clickgo.host.can('fs.storage'))
+            : clickgo.isNative();
+        if (!supported) {
+            return 'File access is not available in the current host.';
         }
         return enabled();
     };
@@ -138,7 +141,7 @@ export function register(form: MainFrm): void {
                 'type': 'object', 'properties': { 'expectedRevision': revisionSchema, 'path': pathSchema, 'encoding': encodingSchema },
                 'required': ['expectedRevision'], 'additionalProperties': false,
             },
-            'exposed': true, 'enabled': nativeEnabled, 'permissions': ['root'],
+            'exposed': true, 'enabled': fileEnabled, 'permissions': ['root'],
             'annotations': { 'readOnlyHint': false, 'destructiveHint': true, 'openWorldHint': true },
             'execute': async (args, context) => {
                 const conflict = checkRevision(form, args['expectedRevision']);
@@ -158,7 +161,7 @@ export function register(form: MainFrm): void {
                 'type': 'object', 'properties': { 'expectedRevision': revisionSchema },
                 'required': ['expectedRevision'], 'additionalProperties': false,
             },
-            'exposed': true, 'enabled': nativeEnabled, 'permissions': ['root'],
+            'exposed': true, 'enabled': fileEnabled, 'permissions': ['root'],
             'annotations': { 'readOnlyHint': false, 'destructiveHint': true, 'openWorldHint': true, 'consequentialHint': true },
             'execute': async (args, context) => {
                 const conflict = checkRevision(form, args['expectedRevision']);
@@ -178,7 +181,7 @@ export function register(form: MainFrm): void {
                 'type': 'object', 'properties': { 'expectedRevision': revisionSchema, 'path': pathSchema },
                 'required': ['expectedRevision'], 'additionalProperties': false,
             },
-            'exposed': true, 'enabled': nativeEnabled, 'permissions': ['root'],
+            'exposed': true, 'enabled': fileEnabled, 'permissions': ['root'],
             'annotations': { 'readOnlyHint': false, 'destructiveHint': true, 'openWorldHint': true, 'consequentialHint': true },
             'execute': async (args, context) => {
                 const conflict = checkRevision(form, args['expectedRevision']);

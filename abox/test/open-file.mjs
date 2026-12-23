@@ -11,7 +11,7 @@ const contents = {
 };
 let discard = false;
 const dialogs = [];
-const clickgo = new SyntheticModule(['form', 'native', 'fs', 'isNative', 'tool'], function() {
+const clickgo = new SyntheticModule(['form', 'native', 'fs', 'host', 'isNative', 'tool'], function() {
     this.setExport('form', {
         AbstractForm: class { constructor() { this.formId = 'form'; } },
         get: () => true,
@@ -25,6 +25,9 @@ const clickgo = new SyntheticModule(['form', 'native', 'fs', 'isNative', 'tool']
         checkUpdates: async () => ({ status: 'disabled', currentVersion: '2.0.0' }),
         on() {},
         invoke: async () => { throw new Error('Business must not pull files over custom IPC'); },
+    });
+    this.setExport('host', {
+        can: () => true,
     });
     this.setExport('fs', {
         getContent: async (_current, path) => Object.hasOwn(contents, path) ? new Blob([contents[path]]) : null,
@@ -46,37 +49,37 @@ await mod.link(name => name === 'clickgo' ? clickgo : name.endsWith('/text') ? t
 await mod.evaluate();
 const Main = mod.namespace.default;
 const form = new Main();
-form.onMounted();
-form.onNativeOpenFiles(['/tmp/startup.json', '/tmp/ignored.json']);
+await form.onMounted();
+form.onOpenFiles(['/storage/tmp/startup.json', '/storage/tmp/ignored.json']);
 await new Promise(resolve => setImmediate(resolve));
-assert.equal(form.file, '/tmp/startup.json');
+assert.equal(form.file, '/storage/tmp/startup.json');
 assert.equal(form.text, '{"source":"startup"}');
 assert.equal(form.nosave, false);
 
 form.text = 'Unsaved changes';
 form.nosave = true;
-form.onNativeOpenFiles(['/tmp/dropped.json']);
+form.onOpenFiles(['/storage/tmp/dropped.json']);
 await new Promise(resolve => setImmediate(resolve));
-assert.equal(form.file, '/tmp/startup.json', 'cancel preserves the edited document');
+assert.equal(form.file, '/storage/tmp/startup.json', 'cancel preserves the edited document');
 assert.equal(form.text, 'Unsaved changes');
 assert.equal(form.nosave, true);
 discard = true;
-form.onNativeOpenFiles(['/tmp/dropped.json']);
+form.onOpenFiles(['/storage/tmp/dropped.json']);
 await new Promise(resolve => setImmediate(resolve));
-assert.equal(form.file, '/tmp/dropped.json');
+assert.equal(form.file, '/storage/tmp/dropped.json');
 assert.equal(form.text, '{"source":"drop"}');
 assert.equal(form.nosave, false);
 
-form.onNativeOpenFiles(['/tmp/missing.txt']);
+form.onOpenFiles(['/storage/tmp/missing.txt']);
 await new Promise(resolve => setImmediate(resolve));
-assert.equal(form.file, '/tmp/dropped.json');
+assert.equal(form.file, '/storage/tmp/dropped.json');
 assert.equal(dialogs.at(-1), 'Unable to open the document. Please check that the file is still available.');
 form.loading = true;
-form.onNativeOpenFiles(['/tmp/startup.json']);
+form.onOpenFiles(['/storage/tmp/startup.json']);
 await new Promise(resolve => setImmediate(resolve));
-assert.equal(form.file, '/tmp/dropped.json', 'busy Form retains the file request');
+assert.equal(form.file, '/storage/tmp/dropped.json', 'busy Form retains the file request');
 form.loading = false;
 await form.newDocument();
 await new Promise(resolve => setImmediate(resolve));
-assert.equal(form.file, '/tmp/startup.json', 'file request resumes after the business operation');
+assert.equal(form.file, '/storage/tmp/startup.json', 'file request resumes after the business operation');
 console.log('Native startup and dropped-file opening regression checks passed.');

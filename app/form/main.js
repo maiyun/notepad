@@ -101,9 +101,12 @@ export default class extends clickgo.form.AbstractForm {
         }
         return this.nosave ? 'warning' : 'primary';
     }
-    onMounted() {
-        this._restoreViewPreferences();
+    get canCheckUpdates() {
+        return clickgo.host?.can ? clickgo.host.can('update') : clickgo.isNative();
+    }
+    async onMounted() {
         lCommand.register(this);
+        await this._restoreViewPreferences();
         if (clickgo.modules?.vue?.watch && clickgo.dom?.is) {
             this.access['stopThemeWatch'] = clickgo.modules.vue.watch(() => clickgo.dom.is.dark, () => {
                 if (this.theme === 'system') {
@@ -111,7 +114,8 @@ export default class extends clickgo.form.AbstractForm {
                 }
             });
         }
-        if (!clickgo.isNative()) {
+        this._continueOpenFiles();
+        if (!this.canCheckUpdates) {
             return;
         }
         clickgo.native.onUpdateState(this, (state) => {
@@ -122,7 +126,6 @@ export default class extends clickgo.form.AbstractForm {
                 void this._updateInstallFailed();
             }
         });
-        this._continueOpenFiles();
         this.checkUpdates(true).catch(() => {
             return;
         });
@@ -131,7 +134,7 @@ export default class extends clickgo.form.AbstractForm {
         this.access['stopThemeWatch']?.();
         this.access['stopThemeWatch'] = null;
     }
-    onNativeOpenFiles(paths) {
+    onOpenFiles(paths) {
         const file = paths[0];
         if (!file || this.access['openFiles'].includes(file)) {
             return;
@@ -148,7 +151,7 @@ export default class extends clickgo.form.AbstractForm {
             this.updateStatus = 'Checking for updates…';
         }
         try {
-            if (!clickgo.isNative()) {
+            if (!this.canCheckUpdates) {
                 if (!automatic) {
                     await clickgo.form.dialog(this, 'Update checks are available in the desktop app.');
                 }
@@ -264,9 +267,6 @@ export default class extends clickgo.form.AbstractForm {
             await clickgo.form.dialog(this, 'Unable to start the update installer. Your document is safe; please try again later.');
         }
     }
-    async onMin() {
-        await clickgo.native.min(this);
-    }
     onInput() {
         if (this.text === this._observedText) {
             return;
@@ -323,7 +323,7 @@ export default class extends clickgo.form.AbstractForm {
         this.openingFiles = true;
         try {
             if (!path) {
-                const paths = await clickgo.native.open({ 'filters': fileFilters }, this);
+                const paths = await clickgo.fs.openDialog(this, { 'filters': fileFilters });
                 path = paths?.[0];
             }
             if (!path || signal?.aborted) {
@@ -369,7 +369,10 @@ export default class extends clickgo.form.AbstractForm {
         this._saving = true;
         const revision = this.revision;
         try {
-            const path = this.file || await clickgo.native.save({ 'filters': fileFilters }, this);
+            const path = this.file || await clickgo.fs.saveDialog(this, {
+                'filters': fileFilters,
+                'defaultName': 'untitled.txt',
+            });
             if (!path || signal?.aborted || revision !== this.revision) {
                 return false;
             }
@@ -387,7 +390,10 @@ export default class extends clickgo.form.AbstractForm {
         this._saving = true;
         const revision = this.revision;
         try {
-            path ??= await clickgo.native.save({ 'filters': fileFilters }, this) || undefined;
+            path ??= await clickgo.fs.saveDialog(this, {
+                'filters': fileFilters,
+                'defaultName': this.file ? this.file.slice(this.file.lastIndexOf('/') + 1) : 'untitled.txt',
+            }) || undefined;
             if (!path || signal?.aborted || revision !== this.revision) {
                 return false;
             }
@@ -411,7 +417,7 @@ export default class extends clickgo.form.AbstractForm {
             return false;
         }
         try {
-            const saved = await clickgo.fs.putContent(this, `/storage${path}`, new Blob([bytes]));
+            const saved = await clickgo.fs.putContent(this, path, new Blob([bytes]));
             if (!saved) {
                 await clickgo.form.dialog(this, 'Unable to save the document. Please try again.');
                 return false;
@@ -437,7 +443,7 @@ export default class extends clickgo.form.AbstractForm {
     }
     setWordWrap(enabled) {
         this.wordWrap = enabled;
-        clickgo.storage?.set(this, 'wordWrap', enabled ? 1 : 0);
+        void Promise.resolve(clickgo.storage?.set(this, 'wordWrap', enabled ? 1 : 0)).catch(() => { });
     }
     async toggleWordWrap(event) {
         event.preventDefault();
@@ -445,7 +451,7 @@ export default class extends clickgo.form.AbstractForm {
     }
     setStatusBar(enabled) {
         this.showStatusBar = enabled;
-        clickgo.storage?.set(this, 'statusBar', enabled ? 1 : 0);
+        void Promise.resolve(clickgo.storage?.set(this, 'statusBar', enabled ? 1 : 0)).catch(() => { });
     }
     async toggleStatusBar(event) {
         event.preventDefault();
@@ -453,7 +459,7 @@ export default class extends clickgo.form.AbstractForm {
     }
     setLineHeight(value) {
         this.lineHeight = value;
-        clickgo.storage?.set(this, 'lineHeight', value);
+        void Promise.resolve(clickgo.storage?.set(this, 'lineHeight', value)).catch(() => { });
     }
     async selectLineHeight(event) {
         event.preventDefault();
@@ -465,7 +471,7 @@ export default class extends clickgo.form.AbstractForm {
     }
     setFontSize(value) {
         this.fontSize = value;
-        clickgo.storage?.set(this, 'fontSize', value);
+        void Promise.resolve(clickgo.storage?.set(this, 'fontSize', value)).catch(() => { });
     }
     async selectFontSize(event) {
         event.preventDefault();
@@ -477,7 +483,7 @@ export default class extends clickgo.form.AbstractForm {
     }
     setFontFamily(value) {
         this.fontFamily = value;
-        clickgo.storage?.set(this, 'fontFamily', value);
+        void Promise.resolve(clickgo.storage?.set(this, 'fontFamily', value)).catch(() => { });
     }
     async selectFontFamily(event) {
         event.preventDefault();
@@ -489,7 +495,7 @@ export default class extends clickgo.form.AbstractForm {
     }
     setTheme(value) {
         this.theme = value;
-        clickgo.storage?.set(this, 'theme', value);
+        void Promise.resolve(clickgo.storage?.set(this, 'theme', value)).catch(() => { });
         this._applyTheme();
     }
     async selectTheme(event) {
@@ -500,38 +506,45 @@ export default class extends clickgo.form.AbstractForm {
         }
         await clickgo.command.execute(this, 'editor.theme', { 'value': label });
     }
-    _restoreViewPreferences() {
-        const savedWordWrap = clickgo.storage?.get(this, 'wordWrap');
+    async _restoreViewPreferences() {
+        if (!clickgo.storage?.get) {
+            return;
+        }
+        const [savedWordWrap, savedStatusBar, savedLineHeight, savedFontSize, savedFontFamily, savedTheme,] = await Promise.all([
+            clickgo.storage.get(this, 'wordWrap'),
+            clickgo.storage.get(this, 'statusBar'),
+            clickgo.storage.get(this, 'lineHeight'),
+            clickgo.storage.get(this, 'fontSize'),
+            clickgo.storage.get(this, 'fontFamily'),
+            clickgo.storage.get(this, 'theme'),
+        ]);
         if (savedWordWrap === 0 || savedWordWrap === 1) {
             this.wordWrap = savedWordWrap === 1;
         }
-        const savedStatusBar = clickgo.storage?.get(this, 'statusBar');
         if (savedStatusBar === 0 || savedStatusBar === 1) {
             this.showStatusBar = savedStatusBar === 1;
         }
-        const savedLineHeight = clickgo.storage?.get(this, 'lineHeight');
         if (typeof savedLineHeight === 'string' && lCommand.lineHeights.includes(savedLineHeight)) {
             this.lineHeight = savedLineHeight;
         }
-        const savedFontSize = clickgo.storage?.get(this, 'fontSize');
         if (typeof savedFontSize === 'string' && lCommand.fontSizes.includes(savedFontSize)) {
             this.fontSize = savedFontSize;
         }
-        const savedFontFamily = clickgo.storage?.get(this, 'fontFamily');
         if (typeof savedFontFamily === 'string' && lCommand.fontFamilies.includes(savedFontFamily)) {
             this.fontFamily = savedFontFamily;
         }
-        const savedTheme = clickgo.storage?.get(this, 'theme');
         if (typeof savedTheme === 'string' && lCommand.themeModes.includes(savedTheme)) {
             this.theme = savedTheme;
         }
     }
     _applyTheme() {
-        if (!clickgo.theme?.setGlobal) {
+        if (!clickgo.theme?.applyMode) {
             return;
         }
-        const dark = this.theme === 'dark' || (this.theme === 'system' && !!clickgo.dom?.is?.dark);
-        clickgo.theme.setGlobal(dark ? '/clickgo/theme/software-dark' : '/clickgo/theme/software-light', this).catch(() => {
+        clickgo.theme.applyMode(this, this.theme, {
+            'light': '/clickgo/theme/software-light',
+            'dark': '/clickgo/theme/software-dark',
+        }).catch(() => {
             return;
         });
     }
@@ -635,7 +648,7 @@ export default class extends clickgo.form.AbstractForm {
         await clickgo.form.dialog(this, clickgo.tool.escapeHTML(`${app.name} ${app.version}`));
     }
     _continueOpenFiles() {
-        if (!clickgo.isNative()) {
+        if (this.access['openFiles'].length === 0) {
             return;
         }
         this._openPendingFiles().catch(() => {
@@ -666,7 +679,7 @@ export default class extends clickgo.form.AbstractForm {
         if (!await this._confirmOpenFile('opening another file', signal) || signal?.aborted) {
             return false;
         }
-        const content = await clickgo.fs.getContent(this, '/storage' + file);
+        const content = await clickgo.fs.getContent(this, file);
         if (content === null || typeof content === 'string') {
             await clickgo.form.dialog(this, 'Unable to open the document. Please check that the file is still available.');
             return false;

@@ -171,13 +171,18 @@ export default class extends clickgo.form.AbstractForm {
         return this.nosave ? 'warning' : 'primary';
     }
 
+    /** --- 当前宿主是否支持桌面程序更新检测 --- */
+    public get canCheckUpdates(): boolean {
+        return clickgo.host?.can ? clickgo.host.can('update') : clickgo.isNative();
+    }
+
     /**
-     * --- 启动后注册命令、监听系统亮/暗色切换并自动检测更新 ---
+     * --- 启动后注册命令、恢复持久视图偏好、监听系统亮/暗色切换并按宿主能力自动检测更新 ---
      * @returns 无
      */
-    public onMounted(): void {
-        this._restoreViewPreferences();
+    public async onMounted(): Promise<void> {
         lCommand.register(this);
+        await this._restoreViewPreferences();
         if (clickgo.modules?.vue?.watch && clickgo.dom?.is) {
             this.access['stopThemeWatch'] = clickgo.modules.vue.watch(
                 () => clickgo.dom.is.dark,
@@ -188,7 +193,8 @@ export default class extends clickgo.form.AbstractForm {
                 },
             );
         }
-        if (!clickgo.isNative()) {
+        this._continueOpenFiles();
+        if (!this.canCheckUpdates) {
             return;
         }
         clickgo.native.onUpdateState(this, (state): void => {
@@ -199,7 +205,6 @@ export default class extends clickgo.form.AbstractForm {
                 void this._updateInstallFailed();
             }
         });
-        this._continueOpenFiles();
         this.checkUpdates(true).catch((): void => {
             return;
         });
@@ -215,11 +220,11 @@ export default class extends clickgo.form.AbstractForm {
     }
 
     /**
-     * --- 系统文件请求共用业务打开流程；单文档应用每次只接收首个文件 ---
-     * @param paths 框架已规范化的文件路径，不含 /storage/
+     * --- 宿主外部文件请求共用业务打开流程；单文档应用每次只接收首个文件 ---
+     * @param paths 完整 ClickGo 标准路径（如 /storage/... 或 /mounted/...）
      * @returns 无，忙碌时暂存；未保存确认仍由本窗体完成
      */
-    public onNativeOpenFiles(paths: string[]): void {
+    public onOpenFiles(paths: string[]): void {
         const file = paths[0];
         if (!file || this.access['openFiles'].includes(file)) {
             return;
@@ -242,7 +247,7 @@ export default class extends clickgo.form.AbstractForm {
             this.updateStatus = 'Checking for updates…';
         }
         try {
-            if (!clickgo.isNative()) {
+            if (!this.canCheckUpdates) {
                 if (!automatic) {
                     await clickgo.form.dialog(this, 'Update checks are available in the desktop app.');
                 }
@@ -369,10 +374,6 @@ export default class extends clickgo.form.AbstractForm {
         }
     }
 
-    public async onMin(): Promise<void> {
-        await clickgo.native.min(this);
-    }
-
     /**
      * --- 正文实际变化时才递增修订号并标记未保存 ---
      * @returns 更新编辑状态，内容未变时无操作
@@ -452,8 +453,8 @@ export default class extends clickgo.form.AbstractForm {
     }
 
     /**
-     * --- 打开给定路径；省略路径时让用户选择 ---
-     * @param path 不含 /storage/ 的绝对路径
+     * --- 打开给定标准路径；省略路径时弹出当前宿主文件选择框 ---
+     * @param path 完整 ClickGo 标准路径（如 /storage/... 或 /mounted/...）
      * @param signal 代理取消信号
      * @param encoding 显式解码；省略时按 BOM/严格 UTF-8 识别
      * @returns 是否完成打开
@@ -465,7 +466,7 @@ export default class extends clickgo.form.AbstractForm {
         this.openingFiles = true;
         try {
             if (!path) {
-                const paths = await clickgo.native.open({ 'filters': fileFilters }, this);
+                const paths = await clickgo.fs.openDialog(this, { 'filters': fileFilters });
                 path = paths?.[0];
             }
             if (!path || signal?.aborted) {
@@ -532,7 +533,10 @@ export default class extends clickgo.form.AbstractForm {
         this._saving = true;
         const revision = this.revision;
         try {
-            const path = this.file || await clickgo.native.save({ 'filters': fileFilters }, this);
+            const path = this.file || await clickgo.fs.saveDialog(this, {
+                'filters': fileFilters,
+                'defaultName': 'untitled.txt',
+            });
             if (!path || signal?.aborted || revision !== this.revision) {
                 return false;
             }
@@ -545,8 +549,8 @@ export default class extends clickgo.form.AbstractForm {
     }
 
     /**
-     * --- 另存为给定路径，省略路径时让用户选择 ---
-     * @param path 不含 /storage/ 的绝对路径
+     * --- 另存为给定标准路径，省略路径时弹出当前宿主文件保存框 ---
+     * @param path 完整 ClickGo 标准路径（如 /storage/... 或 /mounted/...）
      * @param signal 代理取消信号
      * @returns 是否完成保存，取消或失败为 false
      */
@@ -557,7 +561,10 @@ export default class extends clickgo.form.AbstractForm {
         this._saving = true;
         const revision = this.revision;
         try {
-            path ??= await clickgo.native.save({ 'filters': fileFilters }, this) || undefined;
+            path ??= await clickgo.fs.saveDialog(this, {
+                'filters': fileFilters,
+                'defaultName': this.file ? this.file.slice(this.file.lastIndexOf('/') + 1) : 'untitled.txt',
+            }) || undefined;
             if (!path || signal?.aborted || revision !== this.revision) {
                 return false;
             }
@@ -571,7 +578,7 @@ export default class extends clickgo.form.AbstractForm {
 
     /**
      * --- 两种保存入口共用写入，成功后才提交文件身份 ---
-     * @param path 不含 /storage/ 的目标路径
+     * @param path 完整 ClickGo 标准路径（如 /storage/... 或 /mounted/...）
      * @param signal 代理取消信号
      * @returns 当前内容是否已保存
      */
@@ -588,7 +595,7 @@ export default class extends clickgo.form.AbstractForm {
             return false;
         }
         try {
-            const saved = await clickgo.fs.putContent(this, `/storage${path}`, new Blob([bytes]));
+            const saved = await clickgo.fs.putContent(this, path, new Blob([bytes]));
             if (!saved) {
                 await clickgo.form.dialog(this, 'Unable to save the document. Please try again.');
                 return false;
@@ -627,7 +634,7 @@ export default class extends clickgo.form.AbstractForm {
      */
     public setWordWrap(enabled: boolean): void {
         this.wordWrap = enabled;
-        clickgo.storage?.set(this, 'wordWrap', enabled ? 1 : 0);
+        void Promise.resolve(clickgo.storage?.set(this, 'wordWrap', enabled ? 1 : 0)).catch((): void => {});
     }
 
     /**
@@ -647,7 +654,7 @@ export default class extends clickgo.form.AbstractForm {
      */
     public setStatusBar(enabled: boolean): void {
         this.showStatusBar = enabled;
-        clickgo.storage?.set(this, 'statusBar', enabled ? 1 : 0);
+        void Promise.resolve(clickgo.storage?.set(this, 'statusBar', enabled ? 1 : 0)).catch((): void => {});
     }
 
     /**
@@ -667,7 +674,7 @@ export default class extends clickgo.form.AbstractForm {
      */
     public setLineHeight(value: lCommand.TLineHeight): void {
         this.lineHeight = value;
-        clickgo.storage?.set(this, 'lineHeight', value);
+        void Promise.resolve(clickgo.storage?.set(this, 'lineHeight', value)).catch((): void => {});
     }
 
     /**
@@ -691,7 +698,7 @@ export default class extends clickgo.form.AbstractForm {
      */
     public setFontSize(value: lCommand.TFontSize): void {
         this.fontSize = value;
-        clickgo.storage?.set(this, 'fontSize', value);
+        void Promise.resolve(clickgo.storage?.set(this, 'fontSize', value)).catch((): void => {});
     }
 
     /**
@@ -715,7 +722,7 @@ export default class extends clickgo.form.AbstractForm {
      */
     public setFontFamily(value: lCommand.TFontFamily): void {
         this.fontFamily = value;
-        clickgo.storage?.set(this, 'fontFamily', value);
+        void Promise.resolve(clickgo.storage?.set(this, 'fontFamily', value)).catch((): void => {});
     }
 
     /**
@@ -739,7 +746,7 @@ export default class extends clickgo.form.AbstractForm {
      */
     public setTheme(value: lCommand.TThemeMode): void {
         this.theme = value;
-        clickgo.storage?.set(this, 'theme', value);
+        void Promise.resolve(clickgo.storage?.set(this, 'theme', value)).catch((): void => {});
         this._applyTheme();
     }
 
@@ -758,49 +765,60 @@ export default class extends clickgo.form.AbstractForm {
     }
 
     /**
-     * --- 从本地存储恢复视图偏好，不触发文档未保存状态 ---
+     * --- 从宿主持久存储异步恢复视图偏好，不触发文档未保存状态 ---
      * @returns 无
      */
-    private _restoreViewPreferences(): void {
-        const savedWordWrap = clickgo.storage?.get(this, 'wordWrap');
+    private async _restoreViewPreferences(): Promise<void> {
+        if (!clickgo.storage?.get) {
+            return;
+        }
+        const [
+            savedWordWrap,
+            savedStatusBar,
+            savedLineHeight,
+            savedFontSize,
+            savedFontFamily,
+            savedTheme,
+        ] = await Promise.all([
+            clickgo.storage.get(this, 'wordWrap'),
+            clickgo.storage.get(this, 'statusBar'),
+            clickgo.storage.get(this, 'lineHeight'),
+            clickgo.storage.get(this, 'fontSize'),
+            clickgo.storage.get(this, 'fontFamily'),
+            clickgo.storage.get(this, 'theme'),
+        ]);
         if (savedWordWrap === 0 || savedWordWrap === 1) {
             this.wordWrap = savedWordWrap === 1;
         }
-        const savedStatusBar = clickgo.storage?.get(this, 'statusBar');
         if (savedStatusBar === 0 || savedStatusBar === 1) {
             this.showStatusBar = savedStatusBar === 1;
         }
-        const savedLineHeight = clickgo.storage?.get(this, 'lineHeight');
         if (typeof savedLineHeight === 'string' && (lCommand.lineHeights as readonly string[]).includes(savedLineHeight)) {
             this.lineHeight = savedLineHeight as lCommand.TLineHeight;
         }
-        const savedFontSize = clickgo.storage?.get(this, 'fontSize');
         if (typeof savedFontSize === 'string' && (lCommand.fontSizes as readonly string[]).includes(savedFontSize)) {
             this.fontSize = savedFontSize as lCommand.TFontSize;
         }
-        const savedFontFamily = clickgo.storage?.get(this, 'fontFamily');
         if (typeof savedFontFamily === 'string' && (lCommand.fontFamilies as readonly string[]).includes(savedFontFamily)) {
             this.fontFamily = savedFontFamily as lCommand.TFontFamily;
         }
-        const savedTheme = clickgo.storage?.get(this, 'theme');
         if (typeof savedTheme === 'string' && (lCommand.themeModes as readonly string[]).includes(savedTheme)) {
             this.theme = savedTheme as lCommand.TThemeMode;
         }
     }
 
     /**
-     * --- 按当前主题模式切换全局主题 ---
+     * --- 按当前主题模式应用主题：独立宿主随系统切换 software-*，WebOS 下 system 直接继承桌面主题 ---
      * @returns 无
      */
     private _applyTheme(): void {
-        if (!clickgo.theme?.setGlobal) {
+        if (!clickgo.theme?.applyMode) {
             return;
         }
-        const dark = this.theme === 'dark' || (this.theme === 'system' && !!clickgo.dom?.is?.dark);
-        clickgo.theme.setGlobal(
-            dark ? '/clickgo/theme/software-dark' : '/clickgo/theme/software-light',
-            this,
-        ).catch((): void => {
+        clickgo.theme.applyMode(this, this.theme, {
+            'light': '/clickgo/theme/software-light',
+            'dark': '/clickgo/theme/software-dark',
+        }).catch((): void => {
             return;
         });
     }
@@ -931,11 +949,11 @@ export default class extends clickgo.form.AbstractForm {
     }
 
     /**
-     * --- 在不阻塞当前交互的情况下继续处理 Native 文件队列 ---
+     * --- 在不阻塞当前交互的情况下继续处理外部文件队列 ---
      * @returns 无
      */
     private _continueOpenFiles(): void {
-        if (!clickgo.isNative()) {
+        if (this.access['openFiles'].length === 0) {
             return;
         }
         this._openPendingFiles().catch((): void => {
@@ -969,7 +987,7 @@ export default class extends clickgo.form.AbstractForm {
 
     /**
      * --- 读取指定文件并替换当前文档 ---
-     * @param file 不含 /storage/ 的文件路径
+     * @param file 完整 ClickGo 标准路径（如 /storage/... 或 /mounted/...）
      * @param signal 代理取消信号
      * @param encoding 显式解码；省略时识别 BOM/严格 UTF-8，失败后让用户选择
      * @returns 是否已完成打开
@@ -981,7 +999,7 @@ export default class extends clickgo.form.AbstractForm {
         if (!await this._confirmOpenFile('opening another file', signal) || signal?.aborted) {
             return false;
         }
-        const content = await clickgo.fs.getContent(this, '/storage' + file);
+        const content = await clickgo.fs.getContent(this, file);
         if (content === null || typeof content === 'string') {
             await clickgo.form.dialog(this, 'Unable to open the document. Please check that the file is still available.');
             return false;
