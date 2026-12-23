@@ -197,7 +197,7 @@ export default class extends clickgo.form.AbstractForm {
         if (!this.canCheckUpdates) {
             return;
         }
-        clickgo.native.onUpdateState(this, (state): void => {
+        clickgo.system.update.onState(this, (state): void => {
             if (state.status === 'downloading' && this.checkingUpdate) {
                 this.updateStatus = state.progress ? `Downloading update… ${Math.floor(state.progress.percent)}%` : 'Downloading update…';
             }
@@ -253,7 +253,7 @@ export default class extends clickgo.form.AbstractForm {
                 }
                 return;
             }
-            const result = await clickgo.native.checkUpdates(this);
+            const result = await clickgo.system.update.check(this);
             if (!clickgo.form.get(this.formId) || this.closing) {
                 return;
             }
@@ -278,7 +278,7 @@ export default class extends clickgo.form.AbstractForm {
                         return;
                     }
                     this.updateStatus = 'Downloading update…';
-                    const download = await clickgo.native.downloadUpdate(this);
+                    const download = await clickgo.system.update.download(this);
                     this.updateStatus = '';
                     if (!clickgo.form.get(this.formId)) {
                         return;
@@ -348,7 +348,7 @@ export default class extends clickgo.form.AbstractForm {
         this.installingUpdate = true;
         this.updateStatus = 'Restarting to install update…';
         try {
-            const result = await clickgo.native.installUpdate(this);
+            const result = await clickgo.system.update.install(this);
             if (!result || result.status !== 'restarting') {
                 await this._updateInstallFailed();
             }

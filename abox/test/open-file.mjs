@@ -11,7 +11,7 @@ const contents = {
 };
 let discard = false;
 const dialogs = [];
-const clickgo = new SyntheticModule(['form', 'native', 'fs', 'host', 'isNative', 'tool'], function() {
+const clickgo = new SyntheticModule(['form', 'native', 'system', 'fs', 'host', 'isNative', 'tool'], function() {
     this.setExport('form', {
         AbstractForm: class { constructor() { this.formId = 'form'; } },
         get: () => true,
@@ -21,10 +21,14 @@ const clickgo = new SyntheticModule(['form', 'native', 'fs', 'host', 'isNative',
         },
     });
     this.setExport('native', {
-        onUpdateState() {},
-        checkUpdates: async () => ({ status: 'disabled', currentVersion: '2.0.0' }),
         on() {},
         invoke: async () => { throw new Error('Business must not pull files over custom IPC'); },
+    });
+    this.setExport('system', {
+        update: {
+            onState() {},
+            check: async () => ({ status: 'disabled', currentVersion: '2.0.0' }),
+        },
     });
     this.setExport('host', {
         can: () => true,

@@ -34,21 +34,24 @@ const command = {
         return definition.execute(args, { signal: new AbortController().signal });
     },
 };
-const clickgo = new SyntheticModule(['form', 'native', 'fs', 'host', 'command', 'isNative', 'tool', 'storage', 'theme', 'dom'], function() {
+const clickgo = new SyntheticModule(['form', 'native', 'system', 'fs', 'host', 'command', 'isNative', 'tool', 'storage', 'theme', 'dom'], function() {
     this.setExport('form', {
         AbstractForm: class { constructor() { this.formId = 'main'; this.loading = false; } },
         get: () => ({}),
         dialog: async (_current, options) => { dialogs.push(options); return await answer; },
     });
-    this.setExport('native', {
-        invoke: async () => [],
-        checkUpdates: async () => {
-            if (updateFails) { throw new Error('Update service unavailable'); }
-            return updateResult;
+    this.setExport('native', { invoke: async () => [], on() {} });
+    this.setExport('system', {
+        update: {
+            check: async () => {
+                if (updateFails) { throw new Error('Update service unavailable'); }
+                return updateResult;
+            },
+            download: async () => ({ status: 'downloaded', currentVersion: '2.0.0', version: '2.1.0' }),
+            install: async () => { ++installCalls; return installResult; },
+            onState: (_form, handler) => { updateHandler = handler; },
         },
-        downloadUpdate: async () => ({ status: 'downloaded', currentVersion: '2.0.0', version: '2.1.0' }),
-        installUpdate: async () => { ++installCalls; return installResult; },
-        onUpdateState: (_form, handler) => { updateHandler = handler; }, on() {} });
+    });
     this.setExport('host', {
         can: (cap) => {
             if (cap === 'update' || cap === 'fs.storage' || cap === 'dialog.open' || cap === 'dialog.save') {
