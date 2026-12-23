@@ -19,10 +19,9 @@ export default class extends clickgo.form.AbstractForm {
 
     public title = 'New file - ClickGo Notepad';
 
-    /** --- 未处理的文件请求与系统主题监听清理，不参与界面响应式状态 --- */
+    /** --- 未处理的文件请求，不参与界面响应式状态 --- */
     public access = {
         'openFiles': [] as string[],
-        'stopThemeWatch': null as (() => void) | null,
     };
 
     /** --- 当前正文的解码及待保存编码，新建默认 UTF-8 --- */
@@ -173,50 +172,23 @@ export default class extends clickgo.form.AbstractForm {
 
     /** --- 当前宿主是否支持桌面程序更新检测 --- */
     public get canCheckUpdates(): boolean {
-        return clickgo.host?.can ? clickgo.host.can('update') : clickgo.isNative();
+        return clickgo.host?.can ? clickgo.host.can('update', this) : clickgo.isNative();
     }
 
     /**
-     * --- 启动后注册命令、恢复持久视图偏好、监听系统亮/暗色切换并按宿主能力自动检测更新 ---
+     * --- 启动后注册命令、恢复持久视图偏好并按宿主能力自动静默检测更新 ---
      * @returns 无
      */
     public async onMounted(): Promise<void> {
         lCommand.register(this);
         await this._restoreViewPreferences();
-        if (clickgo.modules?.vue?.watch && clickgo.dom?.is) {
-            this.access['stopThemeWatch'] = clickgo.modules.vue.watch(
-                () => clickgo.dom.is.dark,
-                (): void => {
-                    if (this.theme === 'system') {
-                        this._applyTheme();
-                    }
-                },
-            );
-        }
         this._continueOpenFiles();
         if (!this.canCheckUpdates) {
             return;
         }
-        clickgo.system.update.onState(this, (state): void => {
-            if (state.status === 'downloading' && this.checkingUpdate) {
-                this.updateStatus = state.progress ? `Downloading update… ${Math.floor(state.progress.percent)}%` : 'Downloading update…';
-            }
-            if (state.errorCode === 'install-failed') {
-                void this._updateInstallFailed();
-            }
-        });
         this.checkUpdates(true).catch((): void => {
             return;
         });
-    }
-
-    /**
-     * --- 窗体销毁前释放系统主题监听 ---
-     * @returns 无
-     */
-    public onBeforeUnmount(): void {
-        this.access['stopThemeWatch']?.();
-        this.access['stopThemeWatch'] = null;
     }
 
     /**
@@ -234,144 +206,41 @@ export default class extends clickgo.form.AbstractForm {
     }
 
     /**
-     * --- 检测桌面程序更新 ---
+     * --- 调用框架内置跨宿主更新交互流程（自动检测仅发现更新时提示，手动检测展示完整结果） ---
      * @param automatic 是否为启动时自动检测
      * @returns 无
      */
     public async checkUpdates(automatic: boolean = false): Promise<void> {
-        if (this.checkingUpdate || this.closing) {
+        if (this.checkingUpdate || this.installingUpdate || this.closing) {
             return;
         }
-        this.checkingUpdate = true;
-        if (!automatic) {
-            this.updateStatus = 'Checking for updates…';
-        }
-        try {
-            if (!this.canCheckUpdates) {
-                if (!automatic) {
-                    await clickgo.form.dialog(this, 'Update checks are available in the desktop app.');
+        await clickgo.system.update.prompt(this, {
+            'automatic': automatic,
+            'beforeInstall': async (): Promise<boolean> => {
+                if (this.closing || this._saving) {
+                    return false;
                 }
-                return;
-            }
-            const result = await clickgo.system.update.check(this);
-            if (!clickgo.form.get(this.formId) || this.closing) {
-                return;
-            }
-            if (!result) {
-                if (!automatic) {
-                    await clickgo.form.dialog(this, 'Unable to check for updates. Please try again later.');
-                }
-                return;
-            }
-            if (automatic && (result.status !== 'available') && (result.status !== 'downloaded')) {
-                return;
-            }
-            let message: string;
-            switch (result.status) {
-                case 'available': {
-                    const action = await clickgo.form.dialog(this, {
-                        'title': 'Update Available',
-                        'content': clickgo.tool.escapeHTML(`Version ${result.version ?? result.currentVersion} is available. Current version: ${result.currentVersion}. Download it now?`),
-                        'buttons': ['Later', 'Download'],
+                if (this.nosave && (this.text || this.file)) {
+                    const save = await clickgo.form.dialog(this, {
+                        'title': 'Unsaved Changes',
+                        'content': 'Save your document before installing the update.',
+                        'buttons': ['Cancel', 'Save'],
                     });
-                    if ((action !== 'Download') || !clickgo.form.get(this.formId)) {
-                        return;
+                    if ((save !== 'Save') || !await this.save()) {
+                        return false;
                     }
-                    this.updateStatus = 'Downloading update…';
-                    const download = await clickgo.system.update.download(this);
-                    this.updateStatus = '';
-                    if (!clickgo.form.get(this.formId)) {
-                        return;
-                    }
-                    if (!download || download.status !== 'downloaded') {
-                        await clickgo.form.dialog(this, 'Unable to download the update. Please check your connection and try again later.');
-                        return;
-                    }
-                    await this._installDownloadedUpdate();
-                    return;
                 }
-                case 'downloaded': {
-                    await this._installDownloadedUpdate();
-                    return;
-                }
-                case 'up-to-date': {
-                    message = `You are using the latest version (${result.currentVersion}).`;
-                    break;
-                }
-                case 'disabled': {
-                    message = 'Update checks are available in the installed desktop app. They are disabled in development and portable builds.';
-                    break;
-                }
-                default: {
-                    message = 'Unable to check for updates. Please check your connection and try again later.';
-                }
-            }
-            await clickgo.form.dialog(this, { 'title': 'Check for Updates', 'content': clickgo.tool.escapeHTML(message) });
-        }
-        catch {
-            if (!automatic) {
-                await clickgo.form.dialog(this, 'Unable to check for updates. Please try again later.');
-            }
-        }
-        finally {
-            this.updateStatus = this.installingUpdate ? 'Restarting to install update…' : '';
-            this.checkingUpdate = this.installingUpdate;
-        }
-    }
-
-    /**
-     * --- 用户确认并保存文档后安装已下载的更新 ---
-     * @returns 无，取消和保存失败时保留已下载的包
-     */
-    private async _installDownloadedUpdate(): Promise<void> {
-        const action = await clickgo.form.dialog(this, {
-            'title': 'Update Ready',
-            'content': 'The update has been downloaded. Restart and install it now?',
-            'buttons': ['Later', 'Restart and Install'],
+                return Boolean(clickgo.form.get(this.formId))
+                    && !(this.nosave && (this.text || this.file))
+                    && !this._saving
+                    && !this.closing;
+            },
+            'onStatus': (info): void => {
+                this.updateStatus = info.text;
+                this.installingUpdate = info.installing;
+                this.checkingUpdate = info.status !== 'idle';
+            },
         });
-        if ((action !== 'Restart and Install') || !clickgo.form.get(this.formId) || this.closing) {
-            return;
-        }
-        if (this.nosave && (this.text || this.file)) {
-            const save = await clickgo.form.dialog(this, {
-                'title': 'Unsaved Changes',
-                'content': 'Save your document before installing the update.',
-                'buttons': ['Cancel', 'Save'],
-            });
-            if ((save !== 'Save') || !await this.save()) {
-                return;
-            }
-        }
-        if (!clickgo.form.get(this.formId) || (this.nosave && (this.text || this.file)) || this._saving || this.closing) {
-            return;
-        }
-        this.installingUpdate = true;
-        this.updateStatus = 'Restarting to install update…';
-        try {
-            const result = await clickgo.system.update.install(this);
-            if (!result || result.status !== 'restarting') {
-                await this._updateInstallFailed();
-            }
-        }
-        catch {
-            await this._updateInstallFailed();
-        }
-    }
-
-    /**
-     * --- 安装启动失败时恢复编辑；事件与调用返回共用，避免重复提示 ---
-     * @returns 无
-     */
-    private async _updateInstallFailed(): Promise<void> {
-        if (!this.installingUpdate) {
-            return;
-        }
-        this.installingUpdate = false;
-        this.checkingUpdate = false;
-        this.updateStatus = '';
-        if (clickgo.form.get(this.formId)) {
-            await clickgo.form.dialog(this, 'Unable to start the update installer. Your document is safe; please try again later.');
-        }
     }
 
     /**

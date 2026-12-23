@@ -13,13 +13,13 @@
 - 桌面更新源在 `web/manifest.json` 的 `update` 段启用，指向 GitHub Releases 最新清单 `https://github.com/maiyun/notepad/releases/latest/download/latest.json`。整包与 `.cga` 热更新两套版本分离：
   - 整包发布（`.github/workflows/release.yml`，触发 `v*`）写入顶层 `version` 与 6 端 `platforms`，`cga.version` 独立读取 `app/config.json` 的 `version`；整包版本以 `web/manifest.json` 为唯一来源。
   - 纯 `.cga` 热更新（`.github/workflows/release-cga.yml`，触发 `cga-v*`）仅构建 `web/app.cga`，保持最新 Release 的整包顶层 `version` 与 `platforms` 不变，仅更新 `latest.json` 的 `cga` 段（版本取自 `app/config.json`）并覆盖上传 `app.cga` 与 `latest.json`。
-- `app/form/main.ts` 使用跨宿主统一 `clickgo.system.update.{check, download, install, onState}`，并在 `app/config.json` 声明 `update` 清单地址以同时兼容 Native 与 WebOS 自持 `.cga` 更新。挂载后自动检测仅提示新版本，菜单支持手动检测；业务负责下载、安装确认及保存检查。下载进度与安装异步失败经框架状态通知，失败恢复编辑，成功启动安装后保持编辑锁定。
+- `app/form/main.ts` 使用 ClickGo 10.3.0 内置跨宿主更新流程 `clickgo.system.update.prompt(this, { automatic, beforeInstall, onStatus })`，并在 `app/config.json` 声明 `update` 清单地址以同时兼容独立网页、Native 与 WebOS 自持 `.cga` 更新。挂载后自动静默检测，菜单支持手动检测；仅通过 `beforeInstall` 接入未保存文档确认，并由 `onStatus` 同步状态栏、编辑锁定与失败恢复。
 
 ## Native 窗口与托管
 
 - App 固定标识为 `net.maiyun.clickgo-notepad`，在 `app/config.json` 与 `web/manifest.json` 保持一致；Native 持久存储按此标识区分。
 - 窗口尺寸（`width: 800`、`height: 600`、`minWidth: 360`、`minHeight: 240`）、无边框（`frame: false`）、背景色、权限上限（`permissions` / `pregrant`）、多开（`singleInstance: false`）、文件关联/拖入（`openFiles: true`）、本地 MCP（`mcp`）及打包配置（`build`）统一声明在 `web/manifest.json`。
-- 使用 ClickGo Native 内置启动页（`window.splashLogo` 为 `logo.png`，应用主图标与任务栏图标取自 `build.icon` 即 `icons/icon.png`），窗体标题栏使用包内图标 `/package/res/icon.png`；`app/app.ts` 启动时设置主色 `oklch(.78 .13 175)`（传入 `this` 以兼容多任务宿主隔离）并按异步 `clickgo.storage` 持久化主题偏好调用 `clickgo.theme.applyMode(this, mode, { light: '/clickgo/theme/software-light', dark: '/clickgo/theme/software-dark' })`（独立宿主随系统切换 `software-*`，WebOS 下 `system` 无条件继承桌面当前主题），主 Form 挂载后异步恢复 `clickgo.storage` 中的视图偏好（自动换行、状态栏、行间距、字号、字体、主题）并在 `theme === 'system'` 时监听 `clickgo.dom.is.dark` 随系统切换、卸载时释放。更新菜单入口按 `clickgo.host.can('update')` 条件展示，最小化/最大化由 `<form>` 自动经宿主窗口驱动处理。
+- 使用 ClickGo Native 内置启动页（`window.splashLogo` 为 `logo.png`，应用主图标与任务栏图标取自 `build.icon` 即 `icons/icon.png`），窗体标题栏使用包内图标 `/package/res/icon.png`；`app/app.ts` 启动时设置主色 `oklch(.78 .13 175)`（传入 `this` 以兼容多任务宿主隔离）并按异步 `clickgo.storage` 持久化主题偏好调用 `clickgo.theme.applyMode(this, mode, { light: '/clickgo/theme/software-light', dark: '/clickgo/theme/software-dark' })`（独立宿主 `global` 下 `system` 自动跟随 `dom.is.dark` 热切 `software-*`，WebOS 下 `system` 无条件继承桌面当前主题，无需业务手写监听），主 Form 挂载后异步恢复 `clickgo.storage` 中的视图偏好（自动换行、状态栏、行间距、字号、字体、主题）。更新菜单入口按 `clickgo.host.can('update', this)` 条件展示，最小化/最大化由 `<form>` 自动经宿主窗口驱动处理。
 - 桌面打包图标使用单张 `icons/icon.png`（由 `web/manifest.json` 的 `build.icon` 指定），打包时自动转换为各平台所需图标格式。
 - File → Exit 和 Form 的 `@close` 共用 `exit()`，未保存时使用 ClickGo `confirm`（保存 / 放弃 / 取消）；取消保存、保存失败或正在写入时不关闭。确认期间锁定编辑并防止重复确认。全新空文档可直接关闭，已打开文件清空后仍须确认。
 - 新空白文档为未修改，状态显示 Ready；只有正文实际变化才递增 revision 并标记未保存。打开/新建同步输入基线，更新检测及内容未变的输入通知不改文档状态；未命名的空文档仍可首次保存。

@@ -10,7 +10,7 @@ let answer = 'Cancel';
 let nativeEnvironment = false;
 let updateResult = { status: 'disabled', currentVersion: '2.0.0' };
 let updateFails = false;
-let updateHandler;
+let updatePromptStatus;
 let installResult = { status: 'restarting', currentVersion: '2.0.0', version: '2.1.0' };
 let installCalls = 0;
 let chosenPath = '/storage/tmp/picked.txt';
@@ -43,13 +43,67 @@ const clickgo = new SyntheticModule(['form', 'native', 'system', 'fs', 'host', '
     this.setExport('native', { invoke: async () => [], on() {} });
     this.setExport('system', {
         update: {
-            check: async () => {
-                if (updateFails) { throw new Error('Update service unavailable'); }
-                return updateResult;
+            prompt: async (current, options = {}) => {
+                const automatic = options.automatic === true;
+                updatePromptStatus = options.onStatus;
+                if (!automatic) {
+                    options.onStatus?.({ status: 'checking', text: 'Checking for updates…', installing: false });
+                }
+                try {
+                    if (!nativeEnvironment) {
+                        if (!automatic) {
+                            dialogs.push('Update checks disabled');
+                        }
+                        options.onStatus?.({ status: 'idle', text: '', installing: false });
+                        return 'disabled';
+                    }
+                    if (updateFails) {
+                        throw new Error('Update service unavailable');
+                    }
+                    const res = await updateResult;
+                    if (!res) {
+                        if (!automatic) {
+                            dialogs.push('Unable to check for updates.');
+                        }
+                        options.onStatus?.({ status: 'idle', text: '', installing: false });
+                        return 'error';
+                    }
+                    if (automatic && res.status !== 'available' && res.status !== 'downloaded') {
+                        options.onStatus?.({ status: 'idle', text: '', installing: false });
+                        return res.status;
+                    }
+                    if (res.status === 'downloaded' || res.status === 'available') {
+                        const action = await answer;
+                        dialogs.push({ title: 'Update Ready' });
+                        if (action !== 'Restart and Install') {
+                            options.onStatus?.({ status: 'idle', text: '', installing: false });
+                            return 'cancelled';
+                        }
+                        if (options.beforeInstall && !await options.beforeInstall()) {
+                            options.onStatus?.({ status: 'idle', text: '', installing: false });
+                            return 'cancelled';
+                        }
+                        options.onStatus?.({ status: 'restarting', text: 'Restarting to apply update…', installing: true });
+                        ++installCalls;
+                        if (!installResult || installResult.status !== 'restarting') {
+                            options.onStatus?.({ status: 'idle', text: '', installing: false });
+                            dialogs.push('Unable to apply the update.');
+                            return 'error';
+                        }
+                        return 'restarting';
+                    }
+                    dialogs.push({ title: 'Check for updates' });
+                    options.onStatus?.({ status: 'idle', text: '', installing: false });
+                    return res.status;
+                }
+                catch {
+                    if (!automatic) {
+                        dialogs.push('Unable to check for updates.');
+                    }
+                    options.onStatus?.({ status: 'idle', text: '', installing: false });
+                    return 'error';
+                }
             },
-            download: async () => ({ status: 'downloaded', currentVersion: '2.0.0', version: '2.1.0' }),
-            install: async () => { ++installCalls; return installResult; },
-            onState: (_form, handler) => { updateHandler = handler; },
         },
     });
     this.setExport('host', {
@@ -202,12 +256,9 @@ assert.equal(form.installingUpdate, true);
 assert.equal(installCalls, 1);
 assert.deepEqual(snapshot(form), beforeInstall);
 const failedDialogs = dialogs.length;
-updateHandler({ status: 'error', errorCode: 'install-failed', currentVersion: '2.0.0' });
-await new Promise(resolve => setImmediate(resolve));
+updatePromptStatus?.({ status: 'idle', text: '', installing: false });
 assert.equal(form.installingUpdate, false); assert.equal(form.checkingUpdate, false); assert.equal(form.updateStatus, '');
-assert.equal(dialogs.length, failedDialogs + 1);
-updateHandler({ status: 'error', errorCode: 'install-failed', currentVersion: '2.0.0' });
-assert.equal(dialogs.length, failedDialogs + 1, 'duplicate failures do not open duplicate dialogs');
+assert.equal(dialogs.length, failedDialogs);
 installResult = { status: 'error', errorCode: 'install-failed', currentVersion: '2.0.0' };
 await form.checkUpdates(); assert.equal(form.installingUpdate, false); assert.equal(form.updateStatus, '');
 nativeEnvironment = false;

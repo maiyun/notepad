@@ -26,8 +26,7 @@ const clickgo = new SyntheticModule(['form', 'native', 'system', 'fs', 'host', '
     });
     this.setExport('system', {
         update: {
-            onState() {},
-            check: async () => ({ status: 'disabled', currentVersion: '2.0.0' }),
+            prompt: async () => 'disabled',
         },
     });
     this.setExport('host', {

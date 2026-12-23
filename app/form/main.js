@@ -16,7 +16,6 @@ export default class extends clickgo.form.AbstractForm {
     title = 'New file - ClickGo Notepad';
     access = {
         'openFiles': [],
-        'stopThemeWatch': null,
     };
     encoding = 'utf-8';
     bom = false;
@@ -102,37 +101,18 @@ export default class extends clickgo.form.AbstractForm {
         return this.nosave ? 'warning' : 'primary';
     }
     get canCheckUpdates() {
-        return clickgo.host?.can ? clickgo.host.can('update') : clickgo.isNative();
+        return clickgo.host?.can ? clickgo.host.can('update', this) : clickgo.isNative();
     }
     async onMounted() {
         lCommand.register(this);
         await this._restoreViewPreferences();
-        if (clickgo.modules?.vue?.watch && clickgo.dom?.is) {
-            this.access['stopThemeWatch'] = clickgo.modules.vue.watch(() => clickgo.dom.is.dark, () => {
-                if (this.theme === 'system') {
-                    this._applyTheme();
-                }
-            });
-        }
         this._continueOpenFiles();
         if (!this.canCheckUpdates) {
             return;
         }
-        clickgo.system.update.onState(this, (state) => {
-            if (state.status === 'downloading' && this.checkingUpdate) {
-                this.updateStatus = state.progress ? `Downloading update… ${Math.floor(state.progress.percent)}%` : 'Downloading update…';
-            }
-            if (state.errorCode === 'install-failed') {
-                void this._updateInstallFailed();
-            }
-        });
         this.checkUpdates(true).catch(() => {
             return;
         });
-    }
-    onBeforeUnmount() {
-        this.access['stopThemeWatch']?.();
-        this.access['stopThemeWatch'] = null;
     }
     onOpenFiles(paths) {
         const file = paths[0];
@@ -143,129 +123,36 @@ export default class extends clickgo.form.AbstractForm {
         this._continueOpenFiles();
     }
     async checkUpdates(automatic = false) {
-        if (this.checkingUpdate || this.closing) {
+        if (this.checkingUpdate || this.installingUpdate || this.closing) {
             return;
         }
-        this.checkingUpdate = true;
-        if (!automatic) {
-            this.updateStatus = 'Checking for updates…';
-        }
-        try {
-            if (!this.canCheckUpdates) {
-                if (!automatic) {
-                    await clickgo.form.dialog(this, 'Update checks are available in the desktop app.');
+        await clickgo.system.update.prompt(this, {
+            'automatic': automatic,
+            'beforeInstall': async () => {
+                if (this.closing || this._saving) {
+                    return false;
                 }
-                return;
-            }
-            const result = await clickgo.system.update.check(this);
-            if (!clickgo.form.get(this.formId) || this.closing) {
-                return;
-            }
-            if (!result) {
-                if (!automatic) {
-                    await clickgo.form.dialog(this, 'Unable to check for updates. Please try again later.');
-                }
-                return;
-            }
-            if (automatic && (result.status !== 'available') && (result.status !== 'downloaded')) {
-                return;
-            }
-            let message;
-            switch (result.status) {
-                case 'available': {
-                    const action = await clickgo.form.dialog(this, {
-                        'title': 'Update Available',
-                        'content': clickgo.tool.escapeHTML(`Version ${result.version ?? result.currentVersion} is available. Current version: ${result.currentVersion}. Download it now?`),
-                        'buttons': ['Later', 'Download'],
+                if (this.nosave && (this.text || this.file)) {
+                    const save = await clickgo.form.dialog(this, {
+                        'title': 'Unsaved Changes',
+                        'content': 'Save your document before installing the update.',
+                        'buttons': ['Cancel', 'Save'],
                     });
-                    if ((action !== 'Download') || !clickgo.form.get(this.formId)) {
-                        return;
+                    if ((save !== 'Save') || !await this.save()) {
+                        return false;
                     }
-                    this.updateStatus = 'Downloading update…';
-                    const download = await clickgo.system.update.download(this);
-                    this.updateStatus = '';
-                    if (!clickgo.form.get(this.formId)) {
-                        return;
-                    }
-                    if (!download || download.status !== 'downloaded') {
-                        await clickgo.form.dialog(this, 'Unable to download the update. Please check your connection and try again later.');
-                        return;
-                    }
-                    await this._installDownloadedUpdate();
-                    return;
                 }
-                case 'downloaded': {
-                    await this._installDownloadedUpdate();
-                    return;
-                }
-                case 'up-to-date': {
-                    message = `You are using the latest version (${result.currentVersion}).`;
-                    break;
-                }
-                case 'disabled': {
-                    message = 'Update checks are available in the installed desktop app. They are disabled in development and portable builds.';
-                    break;
-                }
-                default: {
-                    message = 'Unable to check for updates. Please check your connection and try again later.';
-                }
-            }
-            await clickgo.form.dialog(this, { 'title': 'Check for Updates', 'content': clickgo.tool.escapeHTML(message) });
-        }
-        catch {
-            if (!automatic) {
-                await clickgo.form.dialog(this, 'Unable to check for updates. Please try again later.');
-            }
-        }
-        finally {
-            this.updateStatus = this.installingUpdate ? 'Restarting to install update…' : '';
-            this.checkingUpdate = this.installingUpdate;
-        }
-    }
-    async _installDownloadedUpdate() {
-        const action = await clickgo.form.dialog(this, {
-            'title': 'Update Ready',
-            'content': 'The update has been downloaded. Restart and install it now?',
-            'buttons': ['Later', 'Restart and Install'],
+                return Boolean(clickgo.form.get(this.formId))
+                    && !(this.nosave && (this.text || this.file))
+                    && !this._saving
+                    && !this.closing;
+            },
+            'onStatus': (info) => {
+                this.updateStatus = info.text;
+                this.installingUpdate = info.installing;
+                this.checkingUpdate = info.status !== 'idle';
+            },
         });
-        if ((action !== 'Restart and Install') || !clickgo.form.get(this.formId) || this.closing) {
-            return;
-        }
-        if (this.nosave && (this.text || this.file)) {
-            const save = await clickgo.form.dialog(this, {
-                'title': 'Unsaved Changes',
-                'content': 'Save your document before installing the update.',
-                'buttons': ['Cancel', 'Save'],
-            });
-            if ((save !== 'Save') || !await this.save()) {
-                return;
-            }
-        }
-        if (!clickgo.form.get(this.formId) || (this.nosave && (this.text || this.file)) || this._saving || this.closing) {
-            return;
-        }
-        this.installingUpdate = true;
-        this.updateStatus = 'Restarting to install update…';
-        try {
-            const result = await clickgo.system.update.install(this);
-            if (!result || result.status !== 'restarting') {
-                await this._updateInstallFailed();
-            }
-        }
-        catch {
-            await this._updateInstallFailed();
-        }
-    }
-    async _updateInstallFailed() {
-        if (!this.installingUpdate) {
-            return;
-        }
-        this.installingUpdate = false;
-        this.checkingUpdate = false;
-        this.updateStatus = '';
-        if (clickgo.form.get(this.formId)) {
-            await clickgo.form.dialog(this, 'Unable to start the update installer. Your document is safe; please try again later.');
-        }
     }
     onInput() {
         if (this.text === this._observedText) {
