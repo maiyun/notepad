@@ -56,29 +56,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Zero-Rust universal shell packaging produces both x64 and arm64 per OS runner (`--arch all`),
+          # avoiding redundant runner slots and halving scarce macOS/Windows-ARM queue failures.
           - os: ubuntu-24.04
             platform: linux
-            arch: x64
-            formats: deb,tar.gz,appimage
-          - os: ubuntu-24.04-arm
-            platform: linux
-            arch: arm64
+            arch: all
             formats: deb,tar.gz,appimage
           - os: windows-latest
             platform: win
-            arch: x64
-            formats: zip,nsis
-          - os: windows-11-arm
-            platform: win
-            arch: arm64
+            arch: all
             formats: zip,nsis
           - os: macos-latest
             platform: mac
-            arch: arm64
-            formats: dmg,zip
-          - os: macos-latest
-            platform: mac
-            arch: x64
+            arch: all
             formats: dmg,zip
 
     runs-on: ${{ matrix.os }}
