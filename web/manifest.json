@@ -4,7 +4,7 @@
     "version": "4.0.10",
     "app": "app.cga",
     "clickgo": {
-        "version": "10.3.0"
+        "version": "10.4.0"
     },
     "window": {
         "width": 800,
@@ -44,7 +44,7 @@
     "build": {
         "outDir": "release",
         "icon": "icons/icon.png",
-        "shellVersion": "4.0.9",
+        "shellVersion": "4.0.10",
         "description": "A lightweight text editor for web and desktop, primarily showcasing the ClickGo framework series.",
         "author": "MAIYUN.NET <maiyun.net@gmail.com>",
         "categories": ["Utility"]
